@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { api } from '../services/api';
 import { LearningEvent } from '../types';
+import { LoadingState } from '../components/common';
 
 export const LearningPage: React.FC = () => {
   const [timeline, setTimeline] = useState<LearningEvent[]>([]);
@@ -76,7 +77,7 @@ export const LearningPage: React.FC = () => {
       <div className="bg-white border border-[#E5E5E0] rounded-lg p-6 space-y-4">
         <h2 className="text-sm font-semibold text-[#141413]">Memory Evolution Timeline</h2>
         {loading ? (
-          <div className="h-24 bg-[#EFEFEA] rounded animate-pulse" />
+          <LoadingState message="Loading memory evolution timeline..." />
         ) : timeline.length === 0 ? (
           <div className="text-xs text-[#666662]">No learning events recorded yet.</div>
         ) : (

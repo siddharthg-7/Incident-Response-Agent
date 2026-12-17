@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { Search, AlertCircle, Wrench, ShieldCheck, Sparkles } from 'lucide-react';
 import { api } from '../services/api';
 import { RecalledExperience } from '../types';
+import { LoadingScreen } from '../components/common';
 
 export const MemoryPage: React.FC = () => {
   const [memories, setMemories] = useState<RecalledExperience[]>([]);
@@ -119,10 +120,11 @@ export const MemoryPage: React.FC = () => {
 
       {/* Clean White Experience Capsule Cards */}
       {loading ? (
-        <div className="space-y-3">
-          <div className="h-32 bg-white border border-[#E5E5E0] rounded-lg animate-pulse" />
-          <div className="h-32 bg-white border border-[#E5E5E0] rounded-lg animate-pulse" />
-        </div>
+        <LoadingScreen
+          showSkeleton={false}
+          message="Loading Hindsight Memory Bank"
+          subtitle="Retrieving retained experience capsules and recall accuracy metrics"
+        />
       ) : filteredMemories.length === 0 ? (
         <div className="bg-white border border-[#E5E5E0] rounded-lg p-8 text-center text-xs text-[#666662]">
           No retained memory capsules match your search.

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { X } from 'lucide-react';
+import { LoadingScreen } from '../components/common';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -171,14 +172,10 @@ export const ProjectDashboardPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-6xl mx-auto space-y-6">
-        <div className="h-12 w-64 bg-[#EFEFEA] rounded animate-pulse" />
-        <div className="h-28 bg-white border border-[#E5E5E0] rounded-lg animate-pulse" />
-        <div className="grid grid-cols-2 gap-6">
-          <div className="h-64 bg-white border border-[#E5E5E0] rounded-lg animate-pulse" />
-          <div className="h-64 bg-white border border-[#E5E5E0] rounded-lg animate-pulse" />
-        </div>
-      </div>
+      <LoadingScreen
+        message="Loading project dashboard"
+        subtitle="Querying security health, MTTD trends, and Hindsight memory bank"
+      />
     );
   }
 

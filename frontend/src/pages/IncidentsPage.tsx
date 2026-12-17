@@ -6,6 +6,7 @@ import { api } from '../services/api';
 import { Incident, Severity } from '../types';
 import { SeverityDot, StatusDot } from '../components/common/StatusLabels';
 import { IncidentCreateModal } from '../components/incidents/IncidentCreateModal';
+import { LoadingState } from '../components/common';
 
 const TYPE_CHIPS = ['All', 'SSH', 'PowerShell', 'Outbound', 'Authentication', 'Privilege'];
 
@@ -186,10 +187,7 @@ export const IncidentsPage: React.FC = () => {
       {/* High-Density Scannable Table */}
       <div className="bg-white border border-[#E5E5E0] rounded-lg overflow-hidden">
         {loading ? (
-          <div className="p-6 space-y-3">
-            <div className="h-8 bg-[#EFEFEA] rounded animate-pulse" />
-            <div className="h-8 bg-[#EFEFEA] rounded animate-pulse" />
-          </div>
+          <LoadingState message="Loading security incident queue..." />
         ) : filteredIncidents.length === 0 ? (
           <div className="p-8 text-center text-xs text-[#666662]">No matching incidents found.</div>
         ) : (

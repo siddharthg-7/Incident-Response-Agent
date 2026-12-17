@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { api } from '../services/api';
+import { LoadingState } from '../components/common';
 
 export const AuditTrailPage: React.FC = () => {
   const [logs, setLogs] = useState<any[]>([]);
@@ -36,10 +37,7 @@ export const AuditTrailPage: React.FC = () => {
 
       <div className="bg-white border border-[#E5E5E0] rounded-lg overflow-hidden">
         {loading ? (
-          <div className="p-6 space-y-3">
-            <div className="h-8 bg-[#EFEFEA] rounded animate-pulse" />
-            <div className="h-8 bg-[#EFEFEA] rounded animate-pulse" />
-          </div>
+          <LoadingState message="Loading containment audit trail..." />
         ) : logs.length === 0 ? (
           <div className="p-8 text-center text-xs text-[#666662]">No containment audit entries recorded yet.</div>
         ) : (

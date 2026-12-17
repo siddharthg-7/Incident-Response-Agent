@@ -5,6 +5,7 @@ import { ArrowRight } from 'lucide-react';
 import { api } from '../services/api';
 import { Incident } from '../types';
 import { SeverityDot, StatusDot } from '../components/common/StatusLabels';
+import { LoadingState } from '../components/common';
 
 export const DashboardPage: React.FC = () => {
   const [incidents, setIncidents] = useState<Incident[]>([]);
@@ -176,10 +177,7 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         {loading ? (
-          <div className="p-6 space-y-3">
-            <div className="h-8 bg-[#EFEFEA] rounded animate-pulse" />
-            <div className="h-8 bg-[#EFEFEA] rounded animate-pulse" />
-          </div>
+          <LoadingState message="Loading active incident queue..." />
         ) : activeIncidents.length === 0 ? (
           <div className="p-8 text-center text-xs text-[#666662]">No active incidents requiring triage.</div>
         ) : (

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Globe, Server, Clock, UserCheck, ChevronDown, ChevronRight, ArrowRight, Check } from 'lucide-react';
+import { LoadingScreen } from '../components/common';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -118,10 +119,10 @@ export const IncidentDetailPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-6xl mx-auto space-y-5">
-        <div className="h-12 bg-[#EFEFEA] rounded animate-pulse" />
-        <div className="h-64 bg-white border border-[#E5E5E0] rounded-lg animate-pulse" />
-      </div>
+      <LoadingScreen
+        message="Loading incident investigation"
+        subtitle="Fetching redacted telemetry, attack vector, and Hindsight recall matches"
+      />
     );
   }
 
