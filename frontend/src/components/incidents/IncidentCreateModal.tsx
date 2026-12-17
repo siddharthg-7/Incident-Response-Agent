@@ -115,41 +115,46 @@ export const IncidentCreateModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs overflow-y-auto">
-      <div className="bg-surface border border-border rounded-xl w-full max-w-xl overflow-hidden shadow-2xl my-8">
-        <div className="px-6 py-4 border-b border-border flex items-center justify-between">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-[1px] overflow-y-auto">
+      <div className="bg-white border border-zinc-200 rounded-xl w-full max-w-xl overflow-hidden shadow-xl my-8">
+        <div className="px-6 py-4 border-b border-zinc-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="p-1 rounded bg-primary/20 text-primary-light">
+            <div className="p-1.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
               <Plus className="w-4 h-4" />
             </div>
-            <h3 className="text-base font-semibold text-white">Ingest New Security Incident</h3>
+            <h3 className="text-sm font-semibold text-zinc-900">Ingest New Security Incident</h3>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white transition">
-            <X className="w-5 h-5" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="text-zinc-400 hover:text-zinc-700 transition-colors"
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Quick Demo Templates */}
-        <div className="px-6 pt-4 pb-2 border-b border-border/60 bg-slate-900/50 flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-slate-400 font-mono text-[11px]">Quick Templates:</span>
+        <div className="px-6 py-3 border-b border-zinc-200 bg-zinc-50 flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-zinc-500 font-medium text-[11px]">Quick Templates:</span>
           <button
             type="button"
             onClick={() => handleTemplateClick('ssh')}
-            className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[11px] font-mono border border-slate-700 transition"
+            className="px-2.5 py-1 bg-white hover:bg-zinc-100 text-zinc-700 rounded-md text-[11px] font-mono border border-zinc-200 transition"
           >
-            SSH Brute-Force (Demo Loop)
+            SSH Brute-Force
           </button>
           <button
             type="button"
             onClick={() => handleTemplateClick('powershell')}
-            className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[11px] font-mono border border-slate-700 transition"
+            className="px-2.5 py-1 bg-white hover:bg-zinc-100 text-zinc-700 rounded-md text-[11px] font-mono border border-zinc-200 transition"
           >
             PowerShell Cradle
           </button>
           <button
             type="button"
             onClick={() => handleTemplateClick('c2')}
-            className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[11px] font-mono border border-slate-700 transition"
+            className="px-2.5 py-1 bg-white hover:bg-zinc-100 text-zinc-700 rounded-md text-[11px] font-mono border border-zinc-200 transition"
           >
             Outbound C2
           </button>
@@ -157,41 +162,41 @@ export const IncidentCreateModal: React.FC<Props> = ({
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs max-h-[70vh] overflow-y-auto">
           {error && (
-            <div className="p-3 rounded-lg bg-danger/20 border border-danger/40 text-danger text-xs flex items-center gap-2">
+            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
           <div>
-            <label className="block text-slate-300 font-medium mb-1">Incident Title</label>
+            <label className="block text-zinc-700 font-medium mb-1">Incident Title</label>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-hidden focus:border-primary"
+              className="w-full bg-white border border-zinc-200 rounded-lg px-3 py-2 text-zinc-900 focus:outline-none focus:border-emerald-500"
               required
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-slate-300 font-medium mb-1">Incident Type</label>
+              <label className="block text-zinc-700 font-medium mb-1">Incident Type</label>
               <input
                 type="text"
                 value={incidentType}
                 onChange={(e) => setIncidentType(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 font-mono text-[11px] focus:outline-hidden focus:border-primary"
+                className="w-full bg-white border border-zinc-200 rounded-lg px-3 py-2 text-zinc-900 font-mono text-[11px] focus:outline-none focus:border-emerald-500"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-slate-300 font-medium mb-1">Severity</label>
+              <label className="block text-zinc-700 font-medium mb-1">Severity</label>
               <select
                 value={severity}
                 onChange={(e) => setSeverity(e.target.value as Severity)}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-hidden focus:border-primary"
+                className="w-full bg-white border border-zinc-200 rounded-lg px-3 py-2 text-zinc-900 focus:outline-none focus:border-emerald-500"
               >
                 <option value="CRITICAL">CRITICAL</option>
                 <option value="HIGH">HIGH</option>
@@ -203,81 +208,81 @@ export const IncidentCreateModal: React.FC<Props> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-slate-300 font-medium mb-1">Source (IP or User)</label>
+              <label className="block text-zinc-700 font-medium mb-1">Source (IP or User)</label>
               <input
                 type="text"
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 font-mono text-[11px] focus:outline-hidden focus:border-primary"
+                className="w-full bg-white border border-zinc-200 rounded-lg px-3 py-2 text-zinc-900 font-mono text-[11px] focus:outline-none focus:border-emerald-500"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-slate-300 font-medium mb-1">Target Asset</label>
+              <label className="block text-zinc-700 font-medium mb-1">Target Asset</label>
               <input
                 type="text"
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 font-mono text-[11px] focus:outline-hidden focus:border-primary"
+                className="w-full bg-white border border-zinc-200 rounded-lg px-3 py-2 text-zinc-900 font-mono text-[11px] focus:outline-none focus:border-emerald-500"
                 required
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-slate-300 font-medium mb-1">Description</label>
+            <label className="block text-zinc-700 font-medium mb-1">Description</label>
             <textarea
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-slate-200 focus:outline-hidden focus:border-primary"
+              className="w-full bg-white border border-zinc-200 rounded-lg p-2.5 text-zinc-900 focus:outline-none focus:border-emerald-500"
               required
             />
           </div>
 
           <div>
-            <label className="block text-slate-300 font-medium mb-1">Indicators (comma separated)</label>
+            <label className="block text-zinc-700 font-medium mb-1">Indicators (comma separated)</label>
             <input
               type="text"
               value={indicatorsText}
               onChange={(e) => setIndicatorsText(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 font-mono text-[11px] focus:outline-hidden focus:border-primary"
+              className="w-full bg-white border border-zinc-200 rounded-lg px-3 py-2 text-zinc-900 font-mono text-[11px] focus:outline-none focus:border-emerald-500"
               placeholder="e.g. 198.51.100.45, root, port 22"
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-slate-300 font-medium flex items-center gap-1">
-                <Terminal className="w-3.5 h-3.5 text-slate-400" />
+              <label className="text-zinc-700 font-medium flex items-center gap-1">
+                <Terminal className="w-3.5 h-3.5 text-zinc-400" />
                 <span>Evidence Telemetry (JSON)</span>
               </label>
-              <span className="text-[10px] text-slate-400 font-mono">Structured payload</span>
+              <span className="text-[10px] text-zinc-500 font-mono">Structured payload</span>
             </div>
             <textarea
               rows={3}
               value={evidenceJson}
               onChange={(e) => setEvidenceJson(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-slate-200 font-mono text-[11px] focus:outline-hidden focus:border-primary"
+              className="w-full bg-zinc-50 border border-zinc-200 rounded-lg p-2.5 text-zinc-800 font-mono text-[11px] focus:outline-none focus:border-emerald-500"
               required
             />
           </div>
 
-          <div className="pt-3 flex items-center justify-end gap-2 border-t border-border">
+          <div className="pt-3 flex items-center justify-end gap-2 border-t border-zinc-200">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition"
+              className="px-4 py-2 bg-white hover:bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-lg transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 bg-primary hover:bg-primary-hover text-white font-medium rounded-lg transition disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
+              className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white font-medium rounded-lg transition-colors disabled:opacity-50 flex items-center gap-1.5"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-3.5 h-3.5" />
               {submitting ? 'Registering...' : 'Register Incident'}
             </button>
           </div>

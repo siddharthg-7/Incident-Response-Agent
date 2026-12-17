@@ -1,28 +1,53 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { 
-  Search, 
-  Sparkles, 
-  ShieldCheck, 
-  AlertCircle, 
-  Clock,
-  ArrowRight
+import {
+  Search,
+  AlertCircle,
+  Zap,
+  BookOpen,
+  Calendar,
+  ArrowRight,
+  Monitor,
+  Info,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from 'recharts';
 import { api } from '../services/api';
 import { RecalledExperience } from '../types';
-import { LoadingState, EmptyState } from '../components/common';
+import {
+  LoadingState,
+  EmptyState,
+  SOC_COLORS,
+  ChartTooltip,
+  ChartCard,
+  ChartEmptyFallback,
+} from '../components/common';
 
 export const MemoryPage: React.FC = () => {
   const [memories, setMemories] = useState<RecalledExperience[]>([]);
+  const [bankId, setBankId] = useState<string>('sentinel-incident-memory');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [patternFilter, setPatternFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState<'recent' | 'id' | 'type'>('recent');
 
   useEffect(() => {
-    api.getMemoryItems()
-      .then((data) => {
-        setMemories(data);
+    Promise.all([
+      api.getMemoryItems(),
+      api.getHealth().catch(() => null),
+    ])
+      .then(([memData, health]) => {
+        setMemories(memData);
+        if (health?.hindsight?.bank_id) {
+          setBankId(health.hindsight.bank_id);
+        }
         setError(null);
       })
       .catch((err) => {
@@ -33,207 +58,316 @@ export const MemoryPage: React.FC = () => {
   }, []);
 
   const filteredMemories = useMemo(() => {
-    return memories.filter((mem) => {
-      if (searchTerm) {
-        const q = searchTerm.toLowerCase();
-        const matches = 
-          mem.source_incident_id.toLowerCase().includes(q) ||
-          mem.title.toLowerCase().includes(q) ||
-          mem.incident_pattern.toLowerCase().includes(q) ||
-          mem.what_happened.toLowerCase().includes(q) ||
-          mem.past_root_cause.toLowerCase().includes(q) ||
-          mem.lesson_learned.toLowerCase().includes(q);
-        if (!matches) return false;
-      }
-      if (patternFilter !== 'ALL' && !mem.incident_pattern.toLowerCase().includes(patternFilter.toLowerCase())) {
-        return false;
-      }
-      return true;
+    const filtered = memories.filter((mem) => {
+      if (!searchTerm) return true;
+      const q = searchTerm.toLowerCase();
+      return (
+        mem.source_incident_id.toLowerCase().includes(q) ||
+        mem.title.toLowerCase().includes(q) ||
+        mem.incident_pattern.toLowerCase().includes(q) ||
+        mem.what_happened.toLowerCase().includes(q) ||
+        mem.past_root_cause.toLowerCase().includes(q) ||
+        mem.lesson_learned.toLowerCase().includes(q)
+      );
     });
-  }, [memories, searchTerm, patternFilter]);
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'id') {
+        return a.source_incident_id.localeCompare(b.source_incident_id);
+      }
+      if (sortBy === 'type') {
+        return a.incident_pattern.localeCompare(b.incident_pattern);
+      }
+      return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+    });
+  }, [memories, searchTerm, sortBy]);
+
+  const recallAccuracyPct = useMemo(() => {
+    if (memories.length === 0) return 0;
+    const withOutcome = memories.filter((m) => Boolean(m.past_outcome)).length;
+    return Math.round((withOutcome / memories.length) * 100);
+  }, [memories]);
+
+  // Pattern distribution chart from filtered memories
+  const patternChartData = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const m of filteredMemories) {
+      const label = m.incident_pattern || 'General Pattern';
+      const shortLabel = label.length > 26 ? `${label.slice(0, 24)}…` : label;
+      counts.set(shortLabel, (counts.get(shortLabel) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([pattern, capsules]) => ({ pattern, capsules }))
+      .sort((a, b) => b.capsules - a.capsules)
+      .slice(0, 6);
+  }, [filteredMemories]);
+
+  // Capsule quality & completeness metrics
+  const coverageMetrics = useMemo(() => {
+    const total = filteredMemories.length || 1;
+    const count = filteredMemories.length;
+    const rootCauseCount = filteredMemories.filter((m) => Boolean(m.past_root_cause)).length;
+    const actionsCount = filteredMemories.filter((m) => (m.past_actions_taken?.length || 0) > 0).length;
+    const outcomeCount = filteredMemories.filter((m) => Boolean(m.past_outcome)).length;
+    const lessonCount = filteredMemories.filter((m) => Boolean(m.lesson_learned)).length;
+    return [
+      { label: 'Root Cause Documented', count: rootCauseCount, pct: count ? Math.round((rootCauseCount / total) * 100) : 0 },
+      { label: 'Remediation Playbook Captured', count: actionsCount, pct: count ? Math.round((actionsCount / total) * 100) : 0 },
+      { label: 'Verified Historical Outcome', count: outcomeCount, pct: count ? Math.round((outcomeCount / total) * 100) : 0 },
+      { label: 'Prevention Lesson Retained', count: lessonCount, pct: count ? Math.round((lessonCount / total) * 100) : 0 },
+    ];
+  }, [filteredMemories]);
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
+    <div className="space-y-5 max-w-[1200px] mx-auto pb-10">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-slate-100 tracking-tight">Hindsight Memory Bank</h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Retained incident outcomes, root causes, and prevention lessons.
+          <h1 className="text-[22px] font-semibold text-zinc-900 tracking-tight">Hindsight Memory Bank</h1>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Recalled incident patterns, retained post-mortems, and learned response capsules.
           </p>
         </div>
 
         <Link
           to="/learning"
-          className="px-3.5 py-2 bg-[#12161F] hover:bg-white/5 text-slate-200 border border-white/10 rounded-lg text-xs font-medium transition flex items-center gap-1.5 shrink-0"
+          className="px-3.5 py-1.5 bg-white hover:bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-lg text-xs font-medium transition-colors inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0"
         >
-          View Learning Timeline <ArrowRight className="w-3.5 h-3.5" />
+          <span>View Learning Timeline</span>
+          <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </div>
 
-      {/* Memory Bank Biomimetic Metrics */}
       {error && (
-        <div className="p-4 rounded-xl bg-red-950/50 border border-red-800/60 text-xs text-red-200">
+        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
           Backend error: {error}
         </div>
       )}
+
+      {/* 3 KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-surface border border-border rounded-xl p-5 space-y-1">
-          <span className="text-xs font-medium text-slate-400">Retained Experience Capsules</span>
-          <div className="text-2xl font-semibold text-white tabular-nums">{memories.length} Capsules</div>
-          <p className="text-xs text-slate-400">Validated resolutions, root causes, and containment runbooks</p>
-        </div>
-
-        <div className="bg-surface border border-border rounded-xl p-5 space-y-1">
-          <span className="text-xs font-medium text-slate-400">Outcome Retention Rate</span>
-          <div className="text-2xl font-semibold text-white tabular-nums">
-            {memories.length === 0
-              ? '0%'
-              : `${Math.round((memories.filter((m) => Boolean(m.past_outcome)).length / memories.length) * 100)}%`}
+        <div className="bg-white border border-zinc-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+          <div className="text-xs font-medium text-zinc-500">Retained Experience Capsules</div>
+          <div className="text-2xl font-bold text-zinc-900 mt-1.5 tabular-nums">
+            {memories.length} {memories.length === 1 ? 'Capsule' : 'Capsules'}
           </div>
-          <p className="text-xs text-slate-400">Retained cases with confirmed, documented outcomes</p>
+          <p className="text-[11px] text-zinc-500 mt-1">
+            Incident resolutions, code fixes, and prevention rules.
+          </p>
         </div>
 
-        <div className="bg-surface border border-border rounded-xl p-5 space-y-1">
-          <span className="text-xs font-medium text-slate-400">Active Memory Bank</span>
-          <div className="text-2xl font-semibold text-white font-mono">sentinel-incident-memory</div>
-          <p className="text-xs text-slate-400">Queried during triage via semantic + pattern recall</p>
+        <div className="bg-white border border-zinc-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+          <div className="text-xs font-medium text-zinc-500">Delivered Recall Accuracy</div>
+          <div className="text-2xl font-bold text-zinc-900 mt-1.5 tabular-nums">{recallAccuracyPct}%</div>
+          <p className="text-[11px] text-zinc-500 mt-1">
+            Capsules with verified historical outcomes.
+          </p>
+        </div>
+
+        <div className="bg-white border border-zinc-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+          <div className="text-xs font-medium text-zinc-500">Active Memory Bank</div>
+          <div className="text-xl font-bold text-zinc-900 font-mono mt-1.5 truncate">{bankId}</div>
+          <p className="text-[11px] text-zinc-500 mt-1">
+            Distributed memory bank queried during triage.
+          </p>
         </div>
       </div>
 
-      {/* Search & Pattern Filters */}
-      <div className="bg-surface border border-border rounded-xl p-4 space-y-3">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-            <input
-              type="text"
-              placeholder="Search memory bank by attack type, root cause, or lessons learned..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg pl-9 pr-4 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-hidden focus:border-purple-500"
-            />
-          </div>
+      {/* Memory Distribution & Capsule Coverage Visualizations */}
+      {!loading && memories.length > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <ChartCard
+            title="Retained Patterns Distribution"
+            subtitle="Capsule count grouped by incident pattern"
+            rightBadge={
+              <span className="text-[11px] font-mono text-zinc-500 tabular-nums">
+                {patternChartData.length} patterns
+              </span>
+            }
+          >
+            <div className="h-44">
+              {patternChartData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={patternChartData}
+                    layout="vertical"
+                    margin={{ top: 4, right: 16, left: 10, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke={SOC_COLORS.grid} horizontal={false} />
+                    <XAxis type="number" stroke={SOC_COLORS.axis} fontSize={10} allowDecimals={false} tickLine={false} />
+                    <YAxis
+                      type="category"
+                      dataKey="pattern"
+                      stroke={SOC_COLORS.axis}
+                      fontSize={10}
+                      width={130}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <Tooltip content={<ChartTooltip unit="capsules" />} />
+                    <Bar dataKey="capsules" name="Capsules" fill={SOC_COLORS.violet} radius={[0, 4, 4, 0]} barSize={16} />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <ChartEmptyFallback message="No matching pattern data." />
+              )}
+            </div>
+          </ChartCard>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-xs text-slate-400 font-mono">Pattern:</span>
-            <select
-              value={patternFilter}
-              onChange={(e) => setPatternFilter(e.target.value)}
-              className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-hidden focus:border-purple-500"
-            >
-              <option value="ALL">All Attack Patterns</option>
-              <option value="SSH">SSH Brute Force</option>
-              <option value="PowerShell">PowerShell Execution</option>
-            </select>
-          </div>
+          <ChartCard
+            title="Experience Capsule Completeness"
+            subtitle="Structured lesson fidelity across displayed capsules"
+            rightBadge={
+              <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded tabular-nums">
+                {filteredMemories.length} evaluated
+              </span>
+            }
+          >
+            <div className="space-y-3 pt-1">
+              {coverageMetrics.map((metric) => (
+                <div key={metric.label} className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-medium text-zinc-700">{metric.label}</span>
+                    <span className="font-mono text-zinc-600 tabular-nums">
+                      {metric.count}/{filteredMemories.length} ({metric.pct}%)
+                    </span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-zinc-100 overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500 rounded-full transition-all duration-300"
+                      style={{ width: `${metric.pct}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </ChartCard>
         </div>
-      </div>
+      )}
 
-      {/* Retained Memory Capsules Feed */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-white">Retained Incident Experience Capsules</h2>
-          <span className="text-xs text-slate-400 font-mono">
-            Showing {filteredMemories.length} of {memories.length} retained memories
+      {/* Search & Sort Row */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="relative flex-1">
+          <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-2.5" />
+          <input
+            type="text"
+            placeholder="Search retained experience capsules by symptom, root cause, or resolution..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full bg-white border border-zinc-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-emerald-500"
+          />
+        </div>
+
+        <div className="flex items-center gap-3 shrink-0">
+          <select
+            aria-label="Sort capsules"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as 'recent' | 'id' | 'type')}
+            className="bg-white border border-zinc-200 rounded-lg px-2.5 py-1.5 text-xs text-zinc-700 focus:outline-none focus:border-emerald-500"
+          >
+            <option value="recent">Sort: Most Recent Pattern</option>
+            <option value="id">Sort: Incident ID</option>
+            <option value="type">Sort: Incident Type</option>
+          </select>
+
+          <span className="text-[11px] text-zinc-500 tabular-nums whitespace-nowrap">
+            Showing {filteredMemories.length} of {memories.length} retained capsules
           </span>
         </div>
+      </div>
 
-        {loading ? (
-          <LoadingState message="Loading Hindsight experience capsules..." />
-        ) : filteredMemories.length === 0 ? (
+      {/* Historical Experience Capsule Cards */}
+      {loading ? (
+        <LoadingState message="Loading Hindsight experience capsules..." />
+      ) : filteredMemories.length === 0 ? (
+        <div className="bg-white border border-zinc-200 rounded-xl p-6">
           <EmptyState
             title="No Retained Memories Found"
             description="No experience capsules match your search criteria."
           />
-        ) : (
-          <div className="space-y-4">
-            {filteredMemories.map((mem, idx) => (
-              <div
-                key={idx}
-                className="bg-surface border border-purple-900/40 hover:border-purple-800/70 rounded-xl p-5 space-y-4 transition shadow-sm"
-              >
-                {/* Capsule Top Banner */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="font-mono text-xs text-purple-400 font-bold px-2 py-0.5 rounded bg-purple-950 border border-purple-800/60">
-                      {mem.source_incident_id}
-                    </span>
-                    <span className="text-sm font-semibold text-white">{mem.title}</span>
-                    <span className="text-[10px] px-2 py-0.2 rounded bg-purple-900/40 text-purple-300 font-mono border border-purple-800/40">
-                      RETAINED
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-3 text-xs text-slate-400">
-                    <span className="font-mono">{mem.incident_pattern}</span>
-                    <span>•</span>
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-slate-400" />
-                      {new Date(mem.timestamp).toLocaleDateString()}
-                    </span>
-                  </div>
+        </div>
+      ) : (
+        <div className="space-y-3.5">
+          {filteredMemories.map((mem, idx) => (
+            <div
+              key={`${mem.source_incident_id}-${idx}`}
+              className="bg-white border border-zinc-200 hover:border-zinc-300 rounded-xl p-4 space-y-2.5 transition-colors shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
+            >
+              {/* Top Row */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    to={`/incidents/${mem.source_incident_id}`}
+                    className="font-mono text-xs font-bold text-zinc-900 hover:underline"
+                  >
+                    {mem.source_incident_id}
+                  </Link>
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200">
+                    {mem.incident_pattern}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
+                    <span className="w-1.5 h-1.5 rounded-full bg-violet-600" />
+                    Recalled · {Math.round((mem.similarity_score || 1) * 100)}%
+                  </span>
                 </div>
 
-                {/* Structured Experience Details */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                  {/* Left: What Happened & Root Cause */}
-                  <div className="space-y-3 bg-slate-900/60 p-3.5 rounded-lg border border-slate-800">
-                    <div>
-                      <span className="text-slate-400 font-semibold block mb-1">Incident Scenario:</span>
-                      <p className="text-slate-300 leading-relaxed">{mem.what_happened}</p>
-                    </div>
-                    {mem.past_root_cause && (
-                      <div className="pt-2 border-t border-slate-800">
-                        <div className="flex items-center gap-1.5 text-warning font-semibold mb-1">
-                          <AlertCircle className="w-3.5 h-3.5" />
-                          <span>Discovered Root Cause:</span>
-                        </div>
-                        <p className="text-amber-200/90 leading-relaxed">{mem.past_root_cause}</p>
-                      </div>
-                    )}
-                  </div>
+                <div className="flex items-center gap-3 text-[11px] text-zinc-500">
+                  <span className="inline-flex items-center gap-1 font-mono truncate max-w-[200px]">
+                    <Monitor className="w-3 h-3 text-zinc-400 shrink-0" />
+                    <span className="truncate">{mem.target_asset || mem.title}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                    <Calendar className="w-3 h-3 text-zinc-400" />
+                    {new Date(mem.timestamp).toLocaleDateString([], {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </span>
+                </div>
+              </div>
 
-                  {/* Right: Actions & Historical Outcome */}
-                  <div className="space-y-3 bg-slate-900/60 p-3.5 rounded-lg border border-slate-800">
-                    <div>
-                      <span className="text-slate-400 font-semibold block mb-1">Response Actions Executed:</span>
-                      <ul className="space-y-1 text-slate-300">
-                        {mem.past_actions_taken.map((act, i) => (
-                          <li key={i} className="flex items-start gap-1.5">
-                            <span className="text-accent font-bold">•</span>
-                            <span>{act}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    {mem.past_outcome && (
-                      <div className="pt-2 border-t border-slate-800">
-                        <div className="flex items-center gap-1.5 text-accent font-semibold mb-1">
-                          <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>Historical Outcome:</span>
-                        </div>
-                        <p className="text-emerald-200/90 leading-relaxed">{mem.past_outcome}</p>
-                      </div>
-                    )}
-                  </div>
+              {/* Structured Capsule Fields */}
+              <div className="space-y-1.5 text-xs text-zinc-600">
+                <div className="flex items-start gap-2">
+                  <Info className="w-3.5 h-3.5 text-zinc-400 mt-0.5 shrink-0" />
+                  <p className="leading-relaxed">
+                    <strong className="text-zinc-800 font-medium">Incident Symptom:</strong> {mem.what_happened}
+                  </p>
                 </div>
 
-                {/* Retained Lesson Callout */}
+                {mem.past_root_cause && (
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-3.5 h-3.5 text-zinc-400 mt-0.5 shrink-0" />
+                    <p className="leading-relaxed">
+                      <strong className="text-zinc-800 font-medium">Discovered Root Cause:</strong> {mem.past_root_cause}
+                    </p>
+                  </div>
+                )}
+
+                <div className="flex items-start gap-2">
+                  <Zap className="w-3.5 h-3.5 text-zinc-400 mt-0.5 shrink-0" />
+                  <p className="leading-relaxed">
+                    <strong className="text-zinc-800 font-medium">Response &amp; Recovery:</strong>{' '}
+                    {mem.past_actions_taken?.length
+                      ? mem.past_actions_taken.join('. ')
+                      : mem.past_outcome}
+                  </p>
+                </div>
+
                 {mem.lesson_learned && (
-                  <div className="p-3.5 bg-gradient-to-r from-purple-950/40 to-slate-950 border border-purple-800/40 rounded-lg flex items-start gap-2.5 text-xs">
-                    <Sparkles className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
-                    <div>
-                      <span className="text-purple-300 font-semibold block mb-0.5">Lesson Retained for Future Incidents:</span>
-                      <p className="text-slate-200 leading-relaxed">{mem.lesson_learned}</p>
-                    </div>
+                  <div className="flex items-start gap-2">
+                    <BookOpen className="w-3.5 h-3.5 text-zinc-500 mt-0.5 shrink-0" />
+                    <p className="leading-relaxed text-zinc-800">
+                      <strong className="font-semibold text-zinc-900">Retained Lesson:</strong> {mem.lesson_learned}
+                    </p>
                   </div>
                 )}
               </div>
-            ))}
-          </div>
-        )}
-      </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

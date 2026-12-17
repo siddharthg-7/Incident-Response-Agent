@@ -69,120 +69,122 @@ export const PostmortemModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs overflow-y-auto">
-      <div className="bg-surface border border-purple-900/50 rounded-xl w-full max-w-2xl overflow-hidden shadow-2xl my-8">
-        <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-purple-950/30">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-[1px] overflow-y-auto">
+      <div className="bg-white border border-zinc-200 rounded-xl w-full max-w-2xl overflow-hidden shadow-xl my-8">
+        <div className="px-6 py-4 border-b border-zinc-200 flex items-center justify-between bg-zinc-50">
           <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-purple-900/50 border border-purple-700/50">
-              <Brain className="w-5 h-5 text-purple-300" />
+            <div className="p-1.5 rounded-lg bg-violet-50 border border-violet-200">
+              <Brain className="w-4 h-4 text-violet-600" />
             </div>
             <div>
-              <h3 className="text-base font-semibold text-white">Create Post-Mortem & Retain in Memory</h3>
-              <p className="text-xs text-slate-400 font-mono">{incidentId} • {incidentTitle}</p>
+              <h3 className="text-sm font-semibold text-zinc-900">Create Post-Mortem &amp; Retain in Memory</h3>
+              <p className="text-[11px] text-zinc-500 font-mono">{incidentId} · {incidentTitle}</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white transition">
-            <X className="w-5 h-5" />
+          <button type="button" onClick={onClose} aria-label="Close modal" className="text-zinc-400 hover:text-zinc-700">
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs max-h-[75vh] overflow-y-auto">
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">1. What Happened?</label>
+            <label className="block text-zinc-700 font-medium mb-1">1. What Happened?</label>
             <textarea
               rows={2}
               value={whatHappened}
               onChange={(e) => setWhatHappened(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-slate-200 focus:outline-hidden focus:border-primary"
+              className="w-full bg-white border border-zinc-200 rounded-lg p-2.5 text-zinc-900 focus:outline-none focus:border-emerald-500"
               required
             />
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">2. Discovered Root Cause</label>
+            <label className="block text-zinc-700 font-medium mb-1">2. Discovered Root Cause</label>
             <textarea
               rows={2}
               value={rootCause}
               onChange={(e) => setRootCause(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-slate-200 focus:outline-hidden focus:border-primary"
+              className="w-full bg-white border border-zinc-200 rounded-lg p-2.5 text-zinc-900 focus:outline-none focus:border-emerald-500"
               required
             />
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">3. What Was Done?</label>
+            <label className="block text-zinc-700 font-medium mb-1">3. What Was Done?</label>
             <textarea
               rows={2}
               value={whatWasDone}
               onChange={(e) => setWhatWasDone(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-slate-200 focus:outline-hidden focus:border-primary"
+              className="w-full bg-white border border-zinc-200 rounded-lg p-2.5 text-zinc-900 focus:outline-none focus:border-emerald-500"
               required
             />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-accent font-semibold mb-1">4. What Worked?</label>
+              <label className="block text-emerald-700 font-medium mb-1">4. What Worked?</label>
               <textarea
                 rows={2}
                 value={whatWorked}
                 onChange={(e) => setWhatWorked(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-slate-200 focus:outline-hidden focus:border-primary"
+                className="w-full bg-white border border-zinc-200 rounded-lg p-2.5 text-zinc-900 focus:outline-none focus:border-emerald-500"
                 required
               />
             </div>
             <div>
-              <label className="block text-warning font-semibold mb-1">5. What Did Not Work?</label>
+              <label className="block text-amber-700 font-medium mb-1">5. What Did Not Work?</label>
               <textarea
                 rows={2}
                 value={whatDidNotWork}
                 onChange={(e) => setWhatDidNotWork(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-slate-200 focus:outline-hidden focus:border-primary"
+                className="w-full bg-white border border-zinc-200 rounded-lg p-2.5 text-zinc-900 focus:outline-none focus:border-emerald-500"
                 required
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">6. Final Outcome</label>
+            <label className="block text-zinc-700 font-medium mb-1">6. Final Outcome</label>
             <input
               type="text"
               value={finalOutcome}
               onChange={(e) => setFinalOutcome(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-hidden focus:border-primary"
+              className="w-full bg-white border border-zinc-200 rounded-lg px-3 py-2 text-zinc-900 focus:outline-none focus:border-emerald-500"
               required
             />
           </div>
 
           <div>
-            <label className="block text-purple-300 font-semibold mb-1">7. Lessons Learned (Retained Experience for Future Incidents)</label>
+            <label className="block text-violet-700 font-medium mb-1">
+              7. Lessons Learned (Retained Experience for Future Incidents)
+            </label>
             <textarea
               rows={3}
               value={lessonsLearned}
               onChange={(e) => setLessonsLearned(e.target.value)}
-              className="w-full bg-slate-900 border border-purple-800/60 rounded-lg p-2.5 text-purple-200 focus:outline-hidden focus:border-purple-500"
+              className="w-full bg-violet-50/40 border border-violet-200 rounded-lg p-2.5 text-zinc-900 focus:outline-none focus:border-violet-500"
               required
             />
           </div>
 
-          <div className="pt-3 flex items-center justify-between border-t border-border">
-            <span className="text-[11px] text-purple-400 font-mono">
+          <div className="pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200">
+            <span className="text-[11px] text-zinc-500 font-mono">
               Target Bank: sentinel-incident-memory
             </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition"
+                className="px-4 py-2 bg-white hover:bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-lg transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white font-medium rounded-lg transition disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
+                className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white font-medium rounded-lg transition-colors disabled:opacity-50 inline-flex items-center gap-1.5"
               >
-                <Sparkles className="w-4 h-4" />
+                <Sparkles className="w-3.5 h-3.5" />
                 {submitting ? 'Retaining in Hindsight...' : 'Retain in Hindsight Memory'}
               </button>
             </div>
