@@ -1,15 +1,18 @@
 export type Severity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 export type IncidentSeverity = Severity;
 
-export type IncidentStatus = 
+export type IncidentStatus =
+  | 'NEW'
   | 'OPEN'
   | 'ANALYZING'
   | 'ANALYZED'
   | 'RECOMMENDATION_READY'
   | 'INVESTIGATING'
+  | 'IN_PROGRESS'
   | 'ACTION_REQUIRED'
   | 'RESOLVED'
-  | 'POSTMORTEM_COMPLETE';
+  | 'POSTMORTEM_COMPLETE'
+  | 'OVERRIDDEN';
 
 export type ActionStatus = 'RECOMMENDED' | 'APPROVED' | 'EXECUTED';
 export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH';
@@ -21,6 +24,7 @@ export interface IncidentEvidence {
   attempted_usernames?: string[];
   failed_attempts?: number;
   time_window?: string;
+  time_window_minutes?: number;
   authentication_method?: string;
   geo_origin?: string;
   raw_payload?: Record<string, any>;
@@ -51,13 +55,15 @@ export interface RecalledExperience {
   title: string;
   incident_pattern: string;
   similarity_score: number;
-  relevance_label: string; // e.g. "Relevant past experience" or "High Match"
+  relevance_label: string;
   what_happened: string;
   past_root_cause: string;
   past_actions_taken: string[];
   past_outcome: string;
   lesson_learned: string;
+  what_did_not_work?: string;
   timestamp: string;
+  target_asset?: string;
 }
 export type MemoryMatch = RecalledExperience;
 
@@ -74,10 +80,11 @@ export interface ResponseAction {
 export interface IncidentRecommendation {
   recommended_response: string;
   why_this_response: string;
-  memory_influence: string; // e.g. "Memory-informed recommendation based on INC-001"
+  memory_influence: string;
   expected_objective: string;
   potential_risks: string;
   recommended_actions: string[];
+  what_to_avoid?: string[];
   detailed_actions?: ResponseAction[];
   confidence: number;
   recalled_experiences: RecalledExperience[];
@@ -136,6 +143,10 @@ export interface Incident {
   created_at: string;
   updated_at: string;
   analyst_assigned?: string;
+  project_id?: string;
+  tier?: string;
+  occurrence_count?: number;
+  mttd_seconds?: number;
   analysis?: IncidentAnalysis;
   recommendation?: IncidentRecommendation;
   resolution?: IncidentResolution;
@@ -155,3 +166,52 @@ export interface SystemHealth {
   };
 }
 
+export interface ProjectSummary {
+  id: string;
+  slug: string;
+  name: string;
+  repo_name: string;
+  description?: string;
+  allowlist_patterns?: string[];
+}
+
+export interface AuditLogEntry {
+  id: string;
+  incident_id: string;
+  project_id?: string;
+  project_name?: string;
+  action_type: string;
+  target: string;
+  reversible: boolean;
+  status: string;
+  overridden_by?: string | null;
+  override_reason?: string | null;
+  created_at?: string | null;
+}
+
+export interface ProjectDashboardData {
+  project: ProjectSummary;
+  security_health_score: number;
+  blocked_leaks_count: number;
+  memory_patterns_count: number;
+  open_incidents: number;
+  resolved_incidents: number;
+  avg_mttd_seconds: number;
+  security_rate_trend: Array<{ date: string; score: number }>;
+  downfall_trend: Array<{ date: string; incidents: number; mttd_seconds: number }>;
+  recent_incidents: Array<{
+    id: string;
+    title: string;
+    description: string;
+    source?: string;
+    tier: string;
+    severity: string;
+    status: string;
+    occurrence_count: number;
+    mttd_seconds?: number | null;
+    created_at?: string | null;
+    postmortem?: IncidentPostMortem | null;
+  }>;
+  audit_logs: AuditLogEntry[];
+  is_mock?: boolean;
+}

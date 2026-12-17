@@ -3,13 +3,13 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
   margin: 0;
-  background-color: #09090B;
-  color: #F4F4F5;
+  background-color: #F7F8FA;
+  color: #111827;
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -24,14 +24,13 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid #34D399;
+  outline: 2px solid #10B981;
   outline-offset: 2px;
 }
 
-/* Micro-interactions: button press & reduced motion */
-button:not(:disabled):active,
-a[class*="rounded-lg"]:active {
-  transform: scale(0.98);
+/* Micro-interactions: subtle button press & reduced motion */
+button:not(:disabled):active {
+  transform: scale(0.99);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -41,21 +40,21 @@ a[class*="rounded-lg"]:active {
   }
 }
 
-/* Clean nocturnal scrollbars */
+/* Clean light scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #09090B;
+  background: #F7F8FA;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272A;
+  background: #D1D5DB;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3F3F46;
+  background: #9CA3AF;
 }

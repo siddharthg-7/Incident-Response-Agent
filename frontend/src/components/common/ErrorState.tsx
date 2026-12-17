@@ -13,16 +13,19 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
   onRetry,
 }) => {
   return (
-    <div className="flex flex-col items-center justify-center py-10 px-6 max-w-md mx-auto text-center space-y-3 bg-red-950/20 border border-danger/30 rounded-xl p-6">
-      <AlertCircle className="w-8 h-8 text-danger" />
+    <div className="flex flex-col items-center justify-center py-8 px-6 max-w-md mx-auto text-center space-y-3 bg-red-50/70 border border-red-200 rounded-xl p-6 shadow-xs">
+      <div className="p-2.5 rounded-full bg-red-100 text-red-600">
+        <AlertCircle className="w-5 h-5" />
+      </div>
       <div>
-        <h4 className="text-sm font-semibold text-white">{title}</h4>
-        <p className="text-xs text-slate-300 mt-1 leading-relaxed">{message}</p>
+        <h4 className="text-sm font-semibold text-zinc-900">{title}</h4>
+        <p className="text-xs text-zinc-600 mt-1 leading-relaxed">{message}</p>
       </div>
       {onRetry && (
         <button
+          type="button"
           onClick={onRetry}
-          className="mt-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-medium flex items-center gap-1.5 transition"
+          className="mt-1 px-3.5 py-1.5 bg-white hover:bg-zinc-50 text-zinc-800 border border-zinc-200 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors shadow-xs"
         >
           <RefreshCw className="w-3.5 h-3.5" /> Retry Request
         </button>

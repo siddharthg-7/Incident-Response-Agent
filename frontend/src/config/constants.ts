@@ -4,8 +4,8 @@ export const APP_SUBTITLE = 'Hindsight-Powered Incident Response Agent';
 export const DEFAULT_API_URL = 'http://localhost:8000';
 
 export const SEVERITY_COLORS = {
-  LOW: 'bg-slate-800 text-slate-300 border-slate-700',
-  MEDIUM: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20',
-  HIGH: 'bg-orange-500/10 text-orange-400 border-orange-500/20',
-  CRITICAL: 'bg-red-500/10 text-red-400 border-red-500/20',
+  LOW: 'bg-zinc-100 text-zinc-700 border-zinc-200',
+  MEDIUM: 'bg-blue-50 text-blue-700 border-blue-200',
+  HIGH: 'bg-amber-50 text-amber-700 border-amber-200',
+  CRITICAL: 'bg-red-50 text-red-700 border-red-200',
 } as const;

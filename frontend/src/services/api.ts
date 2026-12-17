@@ -7,13 +7,19 @@ import {
   ActionStatus,
   IncidentStatus,
   ResponseAction,
-  Severity
+  Severity,
+  ProjectSummary,
+  ProjectDashboardData,
+  AuditLogEntry
 } from '../types';
 import { 
   mockHealth, 
   mockIncidents, 
   mockRetainedExperiences, 
-  mockLearningEvents 
+  mockLearningEvents,
+  mockProjects,
+  mockProjectDashboards,
+  mockProjectSuggestions
 } from './mockData';
 
 // API configuration: defaults to localhost:8000
@@ -144,7 +150,7 @@ function normalizeIncident(raw: any): Incident {
     description: raw.description,
     incident_type: raw.incident_type || 'general',
     severity: (raw.severity || 'MEDIUM') as Severity,
-    status: (raw.status || 'OPEN') as IncidentStatus,
+    status: (raw.status || 'NEW') as IncidentStatus,
     source: raw.source || 'N/A',
     target: raw.target || 'N/A',
     indicators: raw.indicators || [],
@@ -152,7 +158,11 @@ function normalizeIncident(raw: any): Incident {
     detected_at: raw.detected_at || new Date().toISOString(),
     created_at: raw.created_at || new Date().toISOString(),
     updated_at: raw.updated_at || new Date().toISOString(),
-    analyst_assigned: raw.analyst_assigned || 'analyst_lead',
+    analyst_assigned: raw.analyst_assigned || 'soc_lead_analyst',
+    project_id: raw.project_id,
+    tier: raw.tier,
+    occurrence_count: raw.occurrence_count,
+    mttd_seconds: raw.mttd_seconds,
     analysis: normalizedAnalysis,
     recommendation: normalizedRecommendation,
     resolution: normalizedResolution,
@@ -694,22 +704,63 @@ export const api = {
   },
 
   // 15. Projects & Project-Scoped Dashboard
-  async listProjects(): Promise<Array<{ id: string; slug: string; name: string; repo_name: string; description?: string }>> {
+  async listProjects(): Promise<ProjectSummary[]> {
+    if (USE_MOCK) {
+      return [...mockProjects];
+    }
     const res = await fetch(`${API_BASE}/api/projects`);
     return handleResponse(res);
   },
 
-  async getProjectDashboard(projectId: string): Promise<any> {
+  async getProjectDashboard(projectId: string): Promise<ProjectDashboardData> {
+    if (USE_MOCK) {
+      const dash = mockProjectDashboards[projectId] || mockProjectDashboards['proj-auth'];
+      return { ...dash, is_mock: true };
+    }
     const res = await fetch(`${API_BASE}/api/projects/${projectId}/dashboard`);
     return handleResponse(res);
   },
 
   async getProjectSuggestions(projectId: string): Promise<{ project_id: string; bank_id: string; suggestions: string[]; source: string }> {
+    if (USE_MOCK) {
+      const project = mockProjects.find((p) => p.id === projectId) || mockProjects[0];
+      return {
+        project_id: project.id,
+        bank_id: `project-${project.slug}`,
+        suggestions: mockProjectSuggestions[project.id] || mockProjectSuggestions['proj-auth'],
+        source: 'mock_hindsight_reflect',
+      };
+    }
     const res = await fetch(`${API_BASE}/api/projects/${projectId}/suggestions`);
     return handleResponse(res);
   },
 
   async askOnboarding(projectId: string, question: string): Promise<{ project_id: string; answer: string; sources: any[] }> {
+    if (USE_MOCK) {
+      const dash = mockProjectDashboards[projectId] || mockProjectDashboards['proj-auth'];
+      const q = question.toLowerCase();
+      const matches = dash.recent_incidents.filter((inc) =>
+        inc.title.toLowerCase().includes(q) ||
+        inc.description.toLowerCase().includes(q) ||
+        inc.postmortem?.root_cause?.toLowerCase().includes(q) ||
+        inc.postmortem?.lessons_learned?.toLowerCase().includes(q) ||
+        q.includes('break') ||
+        q.includes('avoid') ||
+        q.includes('ssh') ||
+        q.includes('token') ||
+        q.includes('grace') ||
+        q.includes('redis')
+      );
+      const selected = matches.length > 0 ? matches : dash.recent_incidents;
+      const answer = selected
+        .map((m) => `[${m.id}] ${m.postmortem?.root_cause || m.description} — Lesson: ${m.postmortem?.lessons_learned || 'Review runbook'}`)
+        .join(' | ');
+      return {
+        project_id: projectId,
+        answer: `[Mock Mode] ${answer}`,
+        sources: selected,
+      };
+    }
     const res = await fetch(`${API_BASE}/api/projects/${projectId}/onboard/ask`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -718,13 +769,75 @@ export const api = {
     return handleResponse(res);
   },
 
-  async overrideContainment(incidentId: string, auditLogId: string, reason: string, overriddenBy = 'security_lead'): Promise<any> {
+  async overrideContainment(
+    incidentId: string,
+    auditLogId: string | undefined,
+    reason: string,
+    overriddenBy = 'security_lead',
+    addToAllowlist?: string
+  ): Promise<any> {
+    if (USE_MOCK) {
+      for (const key of Object.keys(mockProjectDashboards)) {
+        const inc = mockProjectDashboards[key].recent_incidents.find((i) => i.id === incidentId);
+        if (inc) {
+          inc.status = 'OVERRIDDEN';
+        }
+      }
+      return { status: 'OVERRIDDEN', audit_log_id: auditLogId || 'MOCK-AUD', incident_id: incidentId };
+    }
     const res = await fetch(`${API_BASE}/api/incidents/${incidentId}/override`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ audit_log_id: auditLogId, reason, overridden_by: overriddenBy }),
+      body: JSON.stringify({
+        audit_log_id: auditLogId,
+        actor: overriddenBy,
+        reason,
+        add_to_allowlist: addToAllowlist || null,
+      }),
     });
     return handleResponse(res);
+  },
+
+  // 16. Audit Trail aggregation (project-scoped backend AuditLogModel)
+  async listAuditLogs(): Promise<{
+    logs: AuditLogEntry[];
+    projectsChecked: number;
+    hasGlobalEndpoint: boolean;
+    isMock: boolean;
+  }> {
+    if (USE_MOCK) {
+      return {
+        logs: [],
+        projectsChecked: 0,
+        hasGlobalEndpoint: false,
+        isMock: true,
+      };
+    }
+    const projects = await this.listProjects();
+    const dashboards = await Promise.all(
+      projects.map(async (p) => {
+        const dash = await this.getProjectDashboard(p.id);
+        return { project: p, logs: dash.audit_logs || [] };
+      })
+    );
+    const logs: AuditLogEntry[] = dashboards.flatMap(({ project, logs: projLogs }) =>
+      projLogs.map((entry) => ({
+        ...entry,
+        project_id: entry.project_id || project.id,
+        project_name: project.name,
+      }))
+    );
+    logs.sort((a, b) => {
+      const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
+      const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
+      return tb - ta;
+    });
+    return {
+      logs,
+      projectsChecked: projects.length,
+      hasGlobalEndpoint: false,
+      isMock: false,
+    };
   },
 };
 

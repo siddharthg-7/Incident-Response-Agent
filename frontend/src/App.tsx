@@ -7,6 +7,7 @@ import { IncidentDetailPage } from './pages/IncidentDetailPage';
 import { MemoryPage } from './pages/MemoryPage';
 import { LearningPage } from './pages/LearningPage';
 import { ProjectDashboardPage } from './pages/ProjectDashboardPage';
+import { AuditTrailPage } from './pages/AuditTrailPage';
 
 export const App: React.FC = () => {
   return (
@@ -19,6 +20,7 @@ export const App: React.FC = () => {
           <Route path="incidents/:id" element={<IncidentDetailPage />} />
           <Route path="memory" element={<MemoryPage />} />
           <Route path="learning" element={<LearningPage />} />
+          <Route path="audit" element={<AuditTrailPage />} />
           <Route path="projects/:projectId" element={<ProjectDashboardPage />} />
         </Route>
       </Routes>
