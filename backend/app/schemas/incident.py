@@ -53,6 +53,7 @@ class RecalledExperience(BaseModel):
     past_actions_taken: List[str] = Field(default_factory=list)
     past_outcome: Optional[str] = None
     lesson_learned: Optional[str] = None
+    what_did_not_work: Optional[str] = None
     incident_pattern: Optional[str] = None
     relevance_label: Optional[str] = None
     what_happened: Optional[str] = None
@@ -83,6 +84,7 @@ class IncidentRecommendation(BaseModel):
     expected_objective: Optional[str] = None
     potential_risks: Optional[str] = None
     recommended_actions: List[str] = Field(default_factory=list)
+    what_to_avoid: List[str] = Field(default_factory=list)
     detailed_actions: List[ResponseAction] = Field(default_factory=list)
     rationale: str
     confidence: float = Field(default=0.85, ge=0.0, le=1.0)

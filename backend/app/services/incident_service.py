@@ -134,9 +134,14 @@ class IncidentService:
         if not incident:
             raise ValueError(f"Incident {incident_id} not found")
 
+        now = datetime.now(timezone.utc)
         incident.resolution = resolution.model_dump(mode="json")
         incident.status = IncidentStatus.RESOLVED.value
-        incident.updated_at = datetime.now(timezone.utc)
+        incident.resolved_at = now
+        if incident.detected_at:
+            det = incident.detected_at if incident.detected_at.tzinfo else incident.detected_at.replace(tzinfo=timezone.utc)
+            incident.mttd_seconds = max(1, int((now - det).total_seconds()))
+        incident.updated_at = now
 
         await self.db.commit()
         await self.db.refresh(incident)

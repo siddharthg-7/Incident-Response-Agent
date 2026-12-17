@@ -4,6 +4,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.db.session import init_db
 from app.api.routes import health_router, incidents_router, memory_router, demo_router
+from app.api.routes.webhooks import router as webhooks_router
+from app.api.routes.projects import router as projects_router
 
 
 @asynccontextmanager
@@ -35,6 +37,8 @@ app.include_router(health_router)
 app.include_router(incidents_router)
 app.include_router(memory_router)
 app.include_router(demo_router)
+app.include_router(webhooks_router)
+app.include_router(projects_router)
 
 
 

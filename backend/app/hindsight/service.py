@@ -51,6 +51,8 @@ class HindsightService:
             f"ANALYSIS SUMMARY: {analysis.get('summary', incident_data.get('description', ''))}\n"
             f"ROOT CAUSE: {postmortem.get('root_cause', 'Under investigation')}\n"
             f"RESPONSE ACTIONS TAKEN: {actions_str}\n"
+            f"WHAT WORKED: {postmortem.get('what_worked', 'N/A')}\n"
+            f"WHAT DID NOT WORK (AVOID): {postmortem.get('what_did_not_work', 'None recorded')}\n"
             f"OUTCOME: {resolution.get('outcome', 'Resolved')}\n"
             f"LESSONS LEARNED: {postmortem.get('lessons_learned', 'Standard runbook applied')}\n"
         )
@@ -59,9 +61,11 @@ class HindsightService:
     async def retain_incident_experience(
         self,
         incident_data: Dict[str, Any],
-        postmortem_data: Optional[Dict[str, Any]] = None
+        postmortem_data: Optional[Dict[str, Any]] = None,
+        bank_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Retain an incident experience into Hindsight memory."""
+        target_bank = bank_id or self.bank_id
         capsule_text = self.format_experience_capsule(incident_data, postmortem_data)
         
         resolution = incident_data.get("resolution") or {}
@@ -74,6 +78,8 @@ class HindsightService:
             "severity": incident_data.get("severity"),
             "root_cause": postmortem.get("root_cause"),
             "actions_taken": resolution.get("actions_taken", []),
+            "what_worked": postmortem.get("what_worked"),
+            "what_did_not_work": postmortem.get("what_did_not_work"),
             "outcome": resolution.get("outcome"),
             "lessons_learned": postmortem.get("lessons_learned"),
             "incident_pattern": postmortem.get("incident_pattern") or incident_data.get("incident_type"),
@@ -83,23 +89,25 @@ class HindsightService:
         }
 
         result = await self.adapter.retain(
-            bank_id=self.bank_id,
+            bank_id=target_bank,
             content=capsule_text,
             metadata=metadata
         )
-        logger.info(f"Retained incident {incident_data.get('id')} to Hindsight bank {self.bank_id}")
+        logger.info(f"Retained incident {incident_data.get('id')} to Hindsight bank {target_bank}")
         return result
 
     async def recall_similar_incidents(
         self,
         incident_context: str,
         query: str,
-        limit: int = 3
+        limit: int = 3,
+        bank_id: Optional[str] = None,
     ) -> List[RecalledExperience]:
         """Recall relevant past experiences given current incident context and search terms."""
+        target_bank = bank_id or self.bank_id
         combined_query = f"{query} {incident_context}".strip()
         raw_matches = await self.adapter.recall(
-            bank_id=self.bank_id,
+            bank_id=target_bank,
             query=combined_query,
             limit=limit
         )
@@ -141,6 +149,7 @@ class HindsightService:
                 past_actions_taken=actions if isinstance(actions, list) else [str(actions)],
                 past_outcome=outcome,
                 lesson_learned=lessons,
+                what_did_not_work=meta.get("what_did_not_work"),
                 incident_pattern=pattern,
                 relevance_label=relevance_label,
                 what_happened=what_happened,
@@ -148,6 +157,15 @@ class HindsightService:
             ))
 
         return recalled
+
+    async def reflect_on_bank(
+        self,
+        query: str,
+        bank_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Synthesize patterns and proactive suggestions via Hindsight reflect."""
+        target_bank = bank_id or self.bank_id
+        return await self.adapter.reflect(bank_id=target_bank, query=query)
 
     async def health_check(self) -> Dict[str, Any]:
         """Check memory engine connectivity."""

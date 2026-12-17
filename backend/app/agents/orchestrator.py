@@ -2,6 +2,7 @@ import logging
 from typing import Any, Dict, Tuple, List
 from app.agents.analyzer import IncidentAnalyzer
 from app.agents.recommender import ResponsePlanner
+from app.core.config import settings
 from app.hindsight.service import HindsightService, get_hindsight_service
 from app.schemas.incident import IncidentAnalysis, IncidentRecommendation, RecalledExperience
 
@@ -18,8 +19,8 @@ class SentinelOrchestrator:
         recommender: ResponsePlanner = None
     ):
         self.hindsight_service = hindsight_service or get_hindsight_service()
-        self.analyzer = analyzer or IncidentAnalyzer()
-        self.recommender = recommender or ResponsePlanner()
+        self.analyzer = analyzer or IncidentAnalyzer(provider=settings.LLM_PROVIDER)
+        self.recommender = recommender or ResponsePlanner(provider=settings.LLM_PROVIDER)
 
     async def analyze_incident(self, incident_data: Dict[str, Any]) -> IncidentAnalysis:
         """Run AI analysis on incoming incident telemetry."""

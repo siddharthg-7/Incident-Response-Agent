@@ -1,5 +1,7 @@
+import json
 import logging
 from typing import Any, Dict, List
+from app.agents.llm_client import call_groq_json
 from app.schemas.incident import (
     ActionStatus,
     IncidentRecommendation,
@@ -34,10 +36,16 @@ class ResponsePlanner:
             "Monitor perimeter telemetry for rotating IP subnets"
         ]
 
+        what_to_avoid: List[str] = []
         # Check if we have relevant past experiences recalled from Hindsight
         if recalled_experiences:
             # Memory-enriched adaptive recommendations (With Memory!)
             top_memory = recalled_experiences[0]
+            for exp in recalled_experiences:
+                if exp.what_did_not_work:
+                    what_to_avoid.append(
+                        f"[{exp.source_incident_id}] Avoid: {exp.what_did_not_work}"
+                    )
             
             # Incorporate past root-cause warnings and lessons learned
             if top_memory.past_root_cause:
@@ -52,6 +60,8 @@ class ResponsePlanner:
                     f"PREVENTION RUNBOOK: Apply lesson learned from {top_memory.source_incident_id}: "
                     f"{top_memory.lesson_learned}"
                 )
+            if what_to_avoid:
+                recommended_actions.append(f"AVOID FAILED FIX: {what_to_avoid[0]}")
 
             rationale = (
                 f"Recommendation enriched by Hindsight memory recall (Match: {top_memory.source_incident_id}, "
@@ -178,6 +188,47 @@ class ResponsePlanner:
                 ),
             ]
 
+        llm_plan = await call_groq_json(
+            system_prompt=(
+                "You are a cybersecurity response planner. Never suggest editing production source code directly. "
+                "Return ONLY a JSON object with keys: recommended_response (str), why_this_response (str), "
+                "recommended_actions (list[str]), what_to_avoid (list[str]), confidence (float 0..1)."
+            ),
+            user_prompt=json.dumps(
+                {
+                    "incident": {
+                        "title": incident_data.get("title"),
+                        "description": incident_data.get("description"),
+                        "incident_type": inc_type,
+                        "source": source,
+                        "target": target,
+                    },
+                    "recalled_experiences": [
+                        {
+                            "source_incident_id": e.source_incident_id,
+                            "past_root_cause": e.past_root_cause,
+                            "lesson_learned": e.lesson_learned,
+                            "what_did_not_work": e.what_did_not_work,
+                        }
+                        for e in recalled_experiences
+                    ],
+                },
+                default=str,
+            ),
+            provider=self.provider,
+        )
+        if llm_plan:
+            recommended_response = llm_plan.get("recommended_response") or recommended_response
+            why_this_response = llm_plan.get("why_this_response") or why_this_response
+            if isinstance(llm_plan.get("recommended_actions"), list) and llm_plan["recommended_actions"]:
+                recommended_actions = [str(a) for a in llm_plan["recommended_actions"]]
+            if isinstance(llm_plan.get("what_to_avoid"), list) and llm_plan["what_to_avoid"]:
+                what_to_avoid = [str(w) for w in llm_plan["what_to_avoid"]]
+            try:
+                confidence = max(0.0, min(1.0, float(llm_plan.get("confidence", confidence))))
+            except (TypeError, ValueError):
+                pass
+
         return IncidentRecommendation(
             recommended_response=recommended_response,
             why_this_response=why_this_response,
@@ -185,6 +236,7 @@ class ResponsePlanner:
             expected_objective=expected_objective,
             potential_risks=potential_risks,
             recommended_actions=recommended_actions,
+            what_to_avoid=what_to_avoid,
             detailed_actions=detailed_actions,
             rationale=rationale,
             confidence=confidence,

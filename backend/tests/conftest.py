@@ -11,6 +11,7 @@ from httpx import AsyncClient, ASGITransport
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 
 from app.core.config import settings
+settings.LLM_PROVIDER = "mock"
 from app.db.session import Base, get_db
 from app.models.incident import IncidentModel  # Ensure tables registered in Base.metadata
 from app.main import app

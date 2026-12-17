@@ -31,8 +31,16 @@ class Settings(BaseSettings):
     # LLM Provider Configuration
     LLM_PROVIDER: Literal["mock", "groq", "openai"] = "mock"
     LLM_API_KEY: Optional[str] = None
-    LLM_MODEL: str = "llama-3.3-70b-versatile"
+    GROQ_API_KEY: Optional[str] = None
+    LLM_MODEL: str = "openai/gpt-oss-120b"
     LLM_TEMPERATURE: float = 0.1
+
+    # Webhooks & Email Alerting
+    GITHUB_WEBHOOK_SECRET: Optional[str] = None
+    LOG_STREAM_TOKEN: Optional[str] = None
+    EMAIL_API_KEY: Optional[str] = None
+    ALERT_FROM_EMAIL: str = "onboarding@resend.dev"
+    ALERT_TO_EMAILS: Optional[str] = None
 
 
 settings = Settings()

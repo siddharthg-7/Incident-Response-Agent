@@ -17,7 +17,7 @@ import {
 } from './mockData';
 
 // API configuration: defaults to localhost:8000
-const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
 const USE_MOCK = import.meta.env.VITE_USE_MOCK_API === 'true' || import.meta.env.VITE_USE_MOCK === 'true';
 
 // In-memory reactive stores for Phase 2 fallback / mock mode
@@ -197,17 +197,12 @@ export const api = {
         return true;
       });
     }
-    try {
-      const params = new URLSearchParams();
-      if (status && status !== 'ALL') params.append('status', status);
-      if (severity && severity !== 'ALL') params.append('severity', severity);
-      const res = await fetch(`${API_BASE}/api/incidents?${params.toString()}`);
-      const rawList = await handleResponse<any[]>(res);
-      return rawList.map(normalizeIncident);
-    } catch (err) {
-      console.warn('Backend unavailable, falling back to local incidents', err);
-      return localIncidents;
-    }
+    const params = new URLSearchParams();
+    if (status && status !== 'ALL') params.append('status', status);
+    if (severity && severity !== 'ALL') params.append('severity', severity);
+    const res = await fetch(`${API_BASE}/api/incidents?${params.toString()}`);
+    const rawList = await handleResponse<any[]>(res);
+    return rawList.map(normalizeIncident);
   },
 
   // 3. GET /api/incidents/{incident_id}
@@ -243,15 +238,9 @@ export const api = {
       };
       return fallback;
     }
-    try {
-      const res = await fetch(`${API_BASE}/api/incidents/${id}`);
-      const raw = await handleResponse<any>(res);
-      return normalizeIncident(raw);
-    } catch (err) {
-      const found = localIncidents.find((i) => i.id === id);
-      if (found) return found;
-      throw err;
-    }
+    const res = await fetch(`${API_BASE}/api/incidents/${id}`);
+    const raw = await handleResponse<any>(res);
+    return normalizeIncident(raw);
   },
 
   // 4. POST /api/incidents
@@ -429,17 +418,13 @@ export const api = {
   // 8. Update response action status (Approve / Execute)
   async updateActionStatus(incidentId: string, actionId: string, newStatus: ActionStatus): Promise<Incident> {
     if (!USE_MOCK) {
-      try {
-        const res = await fetch(`${API_BASE}/api/incidents/${incidentId}/actions/${actionId}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: newStatus }),
-        });
-        const raw = await handleResponse<any>(res);
-        return normalizeIncident(raw);
-      } catch (err) {
-        console.warn('Backend action status update failed, updating local cache', err);
-      }
+      const res = await fetch(`${API_BASE}/api/incidents/${incidentId}/actions/${actionId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      const raw = await handleResponse<any>(res);
+      return normalizeIncident(raw);
     }
     const inc = await this.getIncident(incidentId);
     if (inc.recommendation?.detailed_actions) {
@@ -454,17 +439,13 @@ export const api = {
   // 8b. Assign analyst to lead incident investigation
   async assignAnalyst(incidentId: string, analyst: string): Promise<Incident> {
     if (!USE_MOCK) {
-      try {
-        const res = await fetch(`${API_BASE}/api/incidents/${incidentId}/assign`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ analyst }),
-        });
-        const raw = await handleResponse<any>(res);
-        return normalizeIncident(raw);
-      } catch (err) {
-        console.warn('Backend analyst assignment failed, updating local cache', err);
-      }
+      const res = await fetch(`${API_BASE}/api/incidents/${incidentId}/assign`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ analyst }),
+      });
+      const raw = await handleResponse<any>(res);
+      return normalizeIncident(raw);
     }
     const inc = await this.getIncident(incidentId);
     inc.analyst_assigned = analyst;
@@ -567,7 +548,12 @@ export const api = {
 
     // Real backend: 1. Post-mortem -> 2. Learn
     const backendPayload = {
+      what_happened: payload.what_happened,
       root_cause: payload.root_cause,
+      what_was_done: payload.what_was_done,
+      what_worked: payload.what_worked,
+      what_did_not_work: payload.what_did_not_work,
+      final_outcome: payload.final_outcome,
       lessons_learned: payload.lessons_learned,
     };
 
@@ -644,9 +630,9 @@ export const api = {
           });
         }
       }
-      return memories.length > 0 ? memories : localRetainedExperiences;
+      return memories;
     } catch {
-      return localRetainedExperiences;
+      return [];
     }
   },
 
@@ -685,9 +671,9 @@ export const api = {
           });
         }
       }
-      return events.length > 0 ? events : localLearningEvents;
+      return events;
     } catch {
-      return localLearningEvents;
+      return [];
     }
   },
 
@@ -704,6 +690,40 @@ export const api = {
       };
     }
     const res = await fetch(`${API_BASE}/api/demo/reset`, { method: 'POST' });
+    return handleResponse(res);
+  },
+
+  // 15. Projects & Project-Scoped Dashboard
+  async listProjects(): Promise<Array<{ id: string; slug: string; name: string; repo_name: string; description?: string }>> {
+    const res = await fetch(`${API_BASE}/api/projects`);
+    return handleResponse(res);
+  },
+
+  async getProjectDashboard(projectId: string): Promise<any> {
+    const res = await fetch(`${API_BASE}/api/projects/${projectId}/dashboard`);
+    return handleResponse(res);
+  },
+
+  async getProjectSuggestions(projectId: string): Promise<{ project_id: string; bank_id: string; suggestions: string[]; source: string }> {
+    const res = await fetch(`${API_BASE}/api/projects/${projectId}/suggestions`);
+    return handleResponse(res);
+  },
+
+  async askOnboarding(projectId: string, question: string): Promise<{ project_id: string; answer: string; sources: any[] }> {
+    const res = await fetch(`${API_BASE}/api/projects/${projectId}/onboard/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question }),
+    });
+    return handleResponse(res);
+  },
+
+  async overrideContainment(incidentId: string, auditLogId: string, reason: string, overriddenBy = 'security_lead'): Promise<any> {
+    const res = await fetch(`${API_BASE}/api/incidents/${incidentId}/override`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audit_log_id: auditLogId, reason, overridden_by: overriddenBy }),
+    });
     return handleResponse(res);
   },
 };

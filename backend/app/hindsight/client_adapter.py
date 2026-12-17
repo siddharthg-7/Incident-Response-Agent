@@ -22,10 +22,14 @@ class HindsightClientAdapter(BaseHindsightAdapter):
         content: str,
         metadata: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
-        url = f"{self.base_url}/banks/{bank_id}/memories"
+        url = f"{self.base_url}/v1/default/banks/{bank_id}/memories"
         payload = {
-            "content": content,
-            "metadata": metadata or {}
+            "items": [
+                {
+                    "content": content,
+                    "metadata": {k: str(v) for k, v in (metadata or {}).items() if v is not None},
+                }
+            ]
         }
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
@@ -47,10 +51,10 @@ class HindsightClientAdapter(BaseHindsightAdapter):
         query: str,
         limit: int = 5
     ) -> List[Dict[str, Any]]:
-        url = f"{self.base_url}/banks/{bank_id}/recall"
+        url = f"{self.base_url}/v1/default/banks/{bank_id}/memories/recall"
         payload = {
             "query": query,
-            "limit": limit
+            "max_tokens": 4096,
         }
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
@@ -71,6 +75,26 @@ class HindsightClientAdapter(BaseHindsightAdapter):
         except Exception as exc:
             logger.error(f"Hindsight client recall failed: {exc}")
             return []
+
+    async def reflect(
+        self,
+        bank_id: str,
+        query: str,
+    ) -> Dict[str, Any]:
+        url = f"{self.base_url}/v1/default/banks/{bank_id}/reflect"
+        payload = {"query": query}
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                response = await client.post(url, json=payload, headers=self.headers)
+                response.raise_for_status()
+                data = response.json()
+                return {
+                    "text": data.get("text", data.get("answer", "")),
+                    "based_on": data.get("based_on", []),
+                }
+        except Exception as exc:
+            logger.error(f"Hindsight client reflect failed: {exc}")
+            return {"text": "", "based_on": [], "error": str(exc)}
 
     async def health_check(self) -> Dict[str, Any]:
         url = f"{self.base_url}/health"

@@ -17,12 +17,19 @@ import { LoadingState, EmptyState } from '../components/common';
 export const DashboardPage: React.FC = () => {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const isMock = api.isMockMode();
 
   useEffect(() => {
     api.listIncidents()
-      .then(setIncidents)
-      .catch(() => setIncidents([]))
+      .then((data) => {
+        setIncidents(data);
+        setError(null);
+      })
+      .catch((err) => {
+        setIncidents([]);
+        setError(err instanceof Error ? err.message : 'Failed to load incidents from backend');
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -73,6 +80,11 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* Primary KPI & Memory Summary Cards (Section 2.D) */}
+      {error && (
+        <div className="p-4 rounded-xl bg-red-950/50 border border-red-800/60 text-xs text-red-200">
+          Backend error: {error}
+        </div>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-surface border border-border rounded-xl p-5 hover:border-slate-700 transition">
           <div className="flex items-center justify-between">
@@ -91,7 +103,7 @@ export const DashboardPage: React.FC = () => {
             <Brain className="w-5 h-5 text-purple-400" />
           </div>
           <div className="text-3xl font-bold text-white mt-2">
-            {resolvedIncidents.length > 0 ? resolvedIncidents.length : 2}
+            {resolvedIncidents.length}
           </div>
           <p className="text-xs text-slate-400 mt-1">
             Experience capsules in <code className="text-purple-300 font-mono text-[10px]">sentinel-incident-memory</code>
@@ -100,11 +112,13 @@ export const DashboardPage: React.FC = () => {
 
         <div className="bg-surface border border-border rounded-xl p-5 hover:border-slate-700 transition">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-accent uppercase">Similar Incidents Available</span>
+            <span className="text-xs font-mono text-accent uppercase">Incident Patterns Tracked</span>
             <Layers className="w-5 h-5 text-accent" />
           </div>
-          <div className="text-3xl font-bold text-white mt-2">4 Patterns</div>
-          <p className="text-xs text-slate-400 mt-1">SSH Brute Force, PowerShell, C2 Beaconing</p>
+          <div className="text-3xl font-bold text-white mt-2">
+            {new Set(incidents.map((i) => i.incident_type)).size} Patterns
+          </div>
+          <p className="text-xs text-slate-400 mt-1">Distinct attack &amp; failure vectors</p>
         </div>
 
         <div className="bg-surface border border-border rounded-xl p-5 hover:border-slate-700 transition">
@@ -112,7 +126,14 @@ export const DashboardPage: React.FC = () => {
             <span className="text-xs font-mono text-primary-light uppercase">Memory Influence Rate</span>
             <Sparkles className="w-5 h-5 text-primary-light" />
           </div>
-          <div className="text-3xl font-bold text-white mt-2">100%</div>
+          <div className="text-3xl font-bold text-white mt-2">
+            {(() => {
+              const withRec = incidents.filter((i) => i.recommendation);
+              if (withRec.length === 0) return '0%';
+              const influenced = withRec.filter((i) => (i.recommendation?.recalled_experiences?.length || 0) > 0);
+              return `${Math.round((influenced.length / withRec.length) * 100)}%`;
+            })()}
+          </div>
           <p className="text-xs text-slate-400 mt-1">
             Recommendations enriched by prior post-mortems
           </p>

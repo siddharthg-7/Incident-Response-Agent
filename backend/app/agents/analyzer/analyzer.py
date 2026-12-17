@@ -1,5 +1,7 @@
+import json
 import logging
 from typing import Any, Dict, List
+from app.agents.llm_client import call_groq_json
 from app.schemas.incident import IncidentAnalysis, Severity
 
 logger = logging.getLogger(__name__)
@@ -125,6 +127,44 @@ class IncidentAnalyzer:
                 f"Target node: {target}",
                 f"Originating source: {source or 'unspecified'}"
             ]
+
+        llm_result = await call_groq_json(
+            system_prompt=(
+                "You are a cybersecurity incident analyzer. Return ONLY a JSON object with keys: "
+                "classification (str), tactics (list[str]), summary (str), investigation_summary (str), "
+                "suspected_root_cause (str), attack_vector (str), potential_impact (str), "
+                "assessed_severity ('LOW'|'MEDIUM'|'HIGH'|'CRITICAL'), confidence (float 0..1)."
+            ),
+            user_prompt=json.dumps(
+                {
+                    "title": title,
+                    "description": desc,
+                    "incident_type": inc_type,
+                    "source": source,
+                    "target": target,
+                    "indicators": indicators,
+                    "evidence": evidence,
+                },
+                default=str,
+            ),
+            provider=self.provider,
+        )
+        if llm_result:
+            classification = llm_result.get("classification") or classification
+            if isinstance(llm_result.get("tactics"), list) and llm_result["tactics"]:
+                tactics = [str(t) for t in llm_result["tactics"]]
+            summary = llm_result.get("summary") or summary
+            investigation_summary = llm_result.get("investigation_summary") or investigation_summary
+            suspected_root_cause = llm_result.get("suspected_root_cause") or suspected_root_cause
+            attack_vector = llm_result.get("attack_vector") or attack_vector
+            potential_impact = llm_result.get("potential_impact") or potential_impact
+            sev_raw = str(llm_result.get("assessed_severity", "")).upper()
+            if sev_raw in {"LOW", "MEDIUM", "HIGH", "CRITICAL"}:
+                assessed_severity = Severity(sev_raw)
+            try:
+                confidence = max(0.0, min(1.0, float(llm_result.get("confidence", confidence))))
+            except (TypeError, ValueError):
+                pass
 
         return IncidentAnalysis(
             classification=classification,

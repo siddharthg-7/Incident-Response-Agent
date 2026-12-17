@@ -91,6 +91,23 @@ class MockHindsightAdapter(BaseHindsightAdapter):
         scored_results.sort(key=lambda x: x["score"], reverse=True)
         return scored_results[:limit]
 
+    async def reflect(
+        self,
+        bank_id: str,
+        query: str,
+    ) -> Dict[str, Any]:
+        matches = await self.recall(bank_id=bank_id, query=query, limit=5)
+        if not matches:
+            return {"text": "No historical patterns recorded yet for this bank.", "based_on": []}
+        lessons = []
+        for m in matches:
+            meta = m.get("metadata", {})
+            lesson = meta.get("lessons_learned") or meta.get("root_cause") or ""
+            if lesson:
+                lessons.append(f"[{meta.get('incident_id', m.get('id'))}] {lesson}")
+        summary = " | ".join(lessons[:3]) if lessons else matches[0].get("content", "")[:240]
+        return {"text": summary, "based_on": [m.get("id") for m in matches]}
+
     async def health_check(self) -> Dict[str, Any]:
         total_memories = sum(len(mems) for mems in self.banks.values())
         return {

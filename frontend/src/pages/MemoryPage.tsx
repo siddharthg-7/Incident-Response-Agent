@@ -16,13 +16,20 @@ import { LoadingState, EmptyState } from '../components/common';
 export const MemoryPage: React.FC = () => {
   const [memories, setMemories] = useState<RecalledExperience[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [patternFilter, setPatternFilter] = useState('ALL');
 
   useEffect(() => {
     api.getMemoryItems()
-      .then(setMemories)
-      .catch(() => setMemories([]))
+      .then((data) => {
+        setMemories(data);
+        setError(null);
+      })
+      .catch((err) => {
+        setMemories([]);
+        setError(err instanceof Error ? err.message : 'Failed to load Hindsight memory items');
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -89,6 +96,11 @@ export const MemoryPage: React.FC = () => {
       </div>
 
       {/* Memory Bank Biomimetic Metrics */}
+      {error && (
+        <div className="p-4 rounded-xl bg-red-950/50 border border-red-800/60 text-xs text-red-200">
+          Backend error: {error}
+        </div>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-surface border border-border rounded-xl p-4 space-y-1">
           <span className="text-xs font-mono text-purple-400 uppercase">Retained Experience Capsules</span>
@@ -98,13 +110,17 @@ export const MemoryPage: React.FC = () => {
 
         <div className="bg-surface border border-border rounded-xl p-4 space-y-1">
           <span className="text-xs font-mono text-accent uppercase">Outcome Retention Rate</span>
-          <div className="text-2xl font-bold text-white">100%</div>
-          <p className="text-xs text-slate-400">All retained cases have confirmed, documented outcomes</p>
+          <div className="text-2xl font-bold text-white">
+            {memories.length === 0
+              ? '0%'
+              : `${Math.round((memories.filter((m) => Boolean(m.past_outcome)).length / memories.length) * 100)}%`}
+          </div>
+          <p className="text-xs text-slate-400">Retained cases with confirmed, documented outcomes</p>
         </div>
 
         <div className="bg-surface border border-border rounded-xl p-4 space-y-1">
           <span className="text-xs font-mono text-primary-light uppercase">Active Memory Bank</span>
-          <div className="text-2xl font-bold text-white">sentinel-memory</div>
+          <div className="text-2xl font-bold text-white">sentinel-incident-memory</div>
           <p className="text-xs text-slate-400">Queried during triage via semantic + pattern recall</p>
         </div>
       </div>

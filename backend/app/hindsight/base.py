@@ -37,6 +37,14 @@ class BaseHindsightAdapter(ABC):
         """
         pass
 
+    async def reflect(
+        self,
+        bank_id: str,
+        query: str,
+    ) -> Dict[str, Any]:
+        """Synthesize higher-level patterns and recommendations from stored memories."""
+        return {"text": "", "based_on": []}
+
     @abstractmethod
     async def health_check(self) -> Dict[str, Any]:
         """Verify connectivity to the memory engine."""

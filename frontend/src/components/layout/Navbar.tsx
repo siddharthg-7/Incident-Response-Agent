@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Shield, Brain, Wifi, WifiOff } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Shield, Brain, Wifi, WifiOff, LayoutDashboard } from 'lucide-react';
 import { api } from '../../services/api';
 
 export const Navbar: React.FC = () => {
+  const navigate = useNavigate();
   const [backendConnected, setBackendConnected] = useState<boolean | null>(null);
+  const [projects, setProjects] = useState<Array<{ id: string; slug: string; name: string }>>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const isMock = api.isMockMode();
 
   useEffect(() => {
@@ -14,6 +18,12 @@ export const Navbar: React.FC = () => {
       .catch(() => {
         setBackendConnected(false);
       });
+    api.listProjects()
+      .then((list) => {
+        setProjects(list);
+        if (list.length > 0) setSelectedProjectId(list[0].id);
+      })
+      .catch(() => setProjects([]));
   }, []);
 
   return (
@@ -34,6 +44,27 @@ export const Navbar: React.FC = () => {
       </div>
 
       <div className="flex items-center gap-3">
+        {projects.length > 0 && (
+          <div className="hidden md:flex items-center gap-2">
+            <select
+              value={selectedProjectId}
+              onChange={(e) => setSelectedProjectId(e.target.value)}
+              className="rounded-lg border border-white/15 bg-[#111118] px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+            >
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+            <button
+              onClick={() => selectedProjectId && navigate(`/projects/${selectedProjectId}`)}
+              className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-black hover:bg-emerald-400 transition"
+            >
+              <LayoutDashboard className="w-3.5 h-3.5" />
+              Open Project Dashboard
+            </button>
+          </div>
+        )}
+
         {/* Memory status indicator */}
         <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 text-xs">
           <Brain className="w-4 h-4 text-purple-400" />
