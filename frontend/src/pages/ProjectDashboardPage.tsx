@@ -22,6 +22,7 @@ import {
   XAxis,
   YAxis,
   Tooltip,
+  Legend,
   CartesianGrid,
 } from 'recharts';
 import { api } from '../services/api';
@@ -70,6 +71,8 @@ export const ProjectDashboardPage: React.FC = () => {
   };
 
   useEffect(() => {
+    setOnboardQ('');
+    setOnboardAnswer(null);
     loadData();
   }, [projectId]);
 
@@ -186,33 +189,33 @@ export const ProjectDashboardPage: React.FC = () => {
 
       {/* Module 1: Top KPI Row (4 Cards) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#111118] border border-white/10 rounded-xl p-5">
-          <div className="flex items-center justify-between text-xs font-mono text-slate-400 uppercase">
+        <div className="bg-surface border border-border rounded-xl p-5 hover:border-white/20 transition-colors duration-150">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-400">
             <span>Security Health Score</span>
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
           </div>
-          <div className="text-3xl font-bold text-white mt-2">{security_health_score}/100</div>
+          <div className="text-3xl font-semibold text-white mt-2 tabular-nums">{security_health_score}/100</div>
         </div>
-        <div className="bg-[#111118] border border-white/10 rounded-xl p-5">
-          <div className="flex items-center justify-between text-xs font-mono text-slate-400 uppercase">
+        <div className="bg-surface border border-border rounded-xl p-5 hover:border-white/20 transition-colors duration-150">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-400">
             <span>Blocked Leaks / Contained</span>
             <ShieldAlert className="w-4 h-4 text-amber-400" />
           </div>
-          <div className="text-3xl font-bold text-white mt-2">{blocked_leaks_count ?? 0}</div>
+          <div className="text-3xl font-semibold text-white mt-2 tabular-nums">{blocked_leaks_count ?? 0}</div>
         </div>
-        <div className="bg-[#111118] border border-white/10 rounded-xl p-5">
-          <div className="flex items-center justify-between text-xs font-mono text-slate-400 uppercase">
+        <div className="bg-surface border border-border rounded-xl p-5 hover:border-white/20 transition-colors duration-150">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-400">
             <span>Avg. Time to Diagnose</span>
-            <Clock className="w-4 h-4 text-sky-400" />
+            <Clock className="w-4 h-4 text-emerald-400" />
           </div>
-          <div className="text-3xl font-bold text-white mt-2">{avg_mttd_seconds}s</div>
+          <div className="text-3xl font-semibold text-white mt-2 tabular-nums">{avg_mttd_seconds}s</div>
         </div>
-        <div className="bg-[#111118] border border-white/10 rounded-xl p-5">
-          <div className="flex items-center justify-between text-xs font-mono text-slate-400 uppercase">
+        <div className="bg-surface border border-border rounded-xl p-5 hover:border-white/20 transition-colors duration-150">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-400">
             <span>Learned Memory Patterns</span>
-            <Brain className="w-4 h-4 text-purple-400" />
+            <Brain className="w-4 h-4 text-emerald-400" />
           </div>
-          <div className="text-3xl font-bold text-white mt-2">{memory_patterns_count ?? 0}</div>
+          <div className="text-3xl font-semibold text-white mt-2 tabular-nums">{memory_patterns_count ?? 0}</div>
         </div>
       </div>
 
@@ -228,11 +231,12 @@ export const ProjectDashboardPage: React.FC = () => {
                   <XAxis dataKey="date" stroke="#94a3b8" fontSize={11} />
                   <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={11} />
                   <Tooltip contentStyle={{ backgroundColor: '#0A0A0F', borderColor: '#334155', color: '#fff' }} />
+                  <Legend wrapperStyle={{ fontSize: '12px', color: '#cbd5e1' }} />
                   <Area type="monotone" dataKey="score" name="Security Score" stroke="#10b981" fill="#10b98133" strokeWidth={2} />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-full flex items-center justify-center text-xs text-slate-500">No security score history yet.</div>
+              <div className="h-full flex items-center justify-center text-xs text-slate-400">No security score history yet.</div>
             )}
           </div>
         </div>
@@ -247,12 +251,13 @@ export const ProjectDashboardPage: React.FC = () => {
                   <XAxis dataKey="date" stroke="#94a3b8" fontSize={11} />
                   <YAxis stroke="#94a3b8" fontSize={11} />
                   <Tooltip contentStyle={{ backgroundColor: '#0A0A0F', borderColor: '#334155', color: '#fff' }} />
+                  <Legend wrapperStyle={{ fontSize: '12px', color: '#cbd5e1' }} />
                   <Bar dataKey="incidents" name="Incidents" fill="#6366f1" radius={[4, 4, 0, 0]} />
                   <Line type="monotone" dataKey="mttd_seconds" name="Avg MTTD (s)" stroke="#10b981" strokeWidth={2} />
                 </ComposedChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-full flex items-center justify-center text-xs text-slate-500">No incident trend data yet.</div>
+              <div className="h-full flex items-center justify-center text-xs text-slate-400">No incident trend data yet.</div>
             )}
           </div>
         </div>
@@ -329,10 +334,10 @@ export const ProjectDashboardPage: React.FC = () => {
 
       {/* Module 4 & 5: Smart Suggestion Box (Reflect) + New-Hire Onboarding */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-[#111118] border border-purple-900/40 rounded-xl p-5 space-y-3">
+        <div className="bg-[#12161F] border border-white/10 rounded-xl p-5 space-y-3">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-purple-400" />
-            <h2 className="text-sm font-semibold text-white">Smart Suggestion Box (Hindsight Reflect)</h2>
+            <Sparkles className="w-4 h-4 text-emerald-400" />
+            <h2 className="text-sm font-semibold text-white">Smart Suggestion Box</h2>
           </div>
           <ul className="space-y-2 text-xs text-slate-300">
             {suggestions.slice(0, 3).map((s, idx) => (
@@ -343,7 +348,7 @@ export const ProjectDashboardPage: React.FC = () => {
           </ul>
           {audit_logs.length > 0 && (
             <div className="pt-2 border-t border-white/10 text-[11px] text-slate-400">
-              Latest Audit Entry: <span className="font-mono text-purple-300">{audit_logs[0].action_type}</span> on {audit_logs[0].target} ({audit_logs[0].status})
+              Latest Audit Entry: <span className="font-mono text-emerald-300">{audit_logs[0].action_type}</span> on {audit_logs[0].target} ({audit_logs[0].status})
             </div>
           )}
         </div>
@@ -356,21 +361,27 @@ export const ProjectDashboardPage: React.FC = () => {
           <p className="text-xs text-slate-400">
             Queries both <code className="text-slate-300">kb-{project.slug}</code> and <code className="text-slate-300">project-{project.slug}</code>.
           </p>
-          <form onSubmit={handleAskOnboard} className="flex gap-2">
-            <input
-              type="text"
-              value={onboardQ}
-              onChange={(e) => setOnboardQ(e.target.value)}
-              placeholder={`What breaks most often in ${project.name} and what should I avoid?`}
-              className="flex-1 px-3 py-2 rounded-lg bg-[#0A0A0F] border border-white/15 text-xs text-white"
-            />
-            <button
-              type="submit"
-              disabled={asking}
-              className="px-3 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-semibold flex items-center gap-1"
-            >
-              <Send className="w-3.5 h-3.5" /> Ask
-            </button>
+          <form onSubmit={handleAskOnboard} className="space-y-2">
+            <label htmlFor="onboard-question" className="block text-xs font-medium text-slate-300">
+              Ask about architecture or past incidents
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="onboard-question"
+                type="text"
+                value={onboardQ}
+                onChange={(e) => setOnboardQ(e.target.value)}
+                placeholder={`What breaks most often in ${project.name} and what should I avoid?`}
+                className="flex-1 px-3 py-2 rounded-lg bg-[#0A0A0F] border border-white/15 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              />
+              <button
+                type="submit"
+                disabled={asking}
+                className="px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold flex items-center gap-1.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+              >
+                <Send className="w-3.5 h-3.5" /> {asking ? 'Asking...' : 'Ask'}
+              </button>
+            </div>
           </form>
           {onboardAnswer && (
             <div className="p-3 rounded-lg bg-[#0A0A0F] border border-white/10 text-xs text-slate-200">
@@ -382,38 +393,50 @@ export const ProjectDashboardPage: React.FC = () => {
 
       {/* Resolve & Save Lesson Modal */}
       {resolveTargetId && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-          <form onSubmit={handleResolveSubmit} className="bg-[#111118] border border-white/15 rounded-xl p-6 max-w-md w-full space-y-4">
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true" aria-label="Mark Resolved and Save Lesson">
+          <form onSubmit={handleResolveSubmit} className="bg-[#12161F] border border-white/15 rounded-xl p-6 max-w-md w-full space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-white">Mark Resolved &amp; Save Lesson ({resolveTargetId})</h3>
-              <button type="button" onClick={() => setResolveTargetId(null)} className="text-slate-400 hover:text-white">
+              <button type="button" aria-label="Close modal" onClick={() => setResolveTargetId(null)} className="p-1 rounded text-slate-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <input
-              required
-              value={rootCause}
-              onChange={(e) => setRootCause(e.target.value)}
-              placeholder="Root Cause (e.g. Hardcoded Stripe key in checkout_worker.py)"
-              className="w-full px-3 py-2 rounded-lg bg-[#0A0A0F] border border-white/15 text-xs text-white"
-            />
-            <input
-              required
-              value={whatWorked}
-              onChange={(e) => setWhatWorked(e.target.value)}
-              placeholder="What Worked (e.g. Moved key to env vault & rotated token)"
-              className="w-full px-3 py-2 rounded-lg bg-[#0A0A0F] border border-white/15 text-xs text-white"
-            />
-            <input
-              value={whatFailed}
-              onChange={(e) => setWhatFailed(e.target.value)}
-              placeholder="What Did Not Work (e.g. Restarting pods did not fix it)"
-              className="w-full px-3 py-2 rounded-lg bg-[#0A0A0F] border border-white/15 text-xs text-white"
-            />
+            <div>
+              <label htmlFor="resolve-root-cause" className="block text-xs font-medium text-slate-300 mb-1">Root Cause</label>
+              <input
+                id="resolve-root-cause"
+                required
+                value={rootCause}
+                onChange={(e) => setRootCause(e.target.value)}
+                placeholder="e.g. Hardcoded Stripe key in checkout_worker.py"
+                className="w-full px-3 py-2 rounded-lg bg-[#0A0A0F] border border-white/15 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              />
+            </div>
+            <div>
+              <label htmlFor="resolve-what-worked" className="block text-xs font-medium text-slate-300 mb-1">What Worked</label>
+              <input
+                id="resolve-what-worked"
+                required
+                value={whatWorked}
+                onChange={(e) => setWhatWorked(e.target.value)}
+                placeholder="e.g. Moved key to env vault & rotated token"
+                className="w-full px-3 py-2 rounded-lg bg-[#0A0A0F] border border-white/15 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              />
+            </div>
+            <div>
+              <label htmlFor="resolve-what-failed" className="block text-xs font-medium text-slate-300 mb-1">What Did Not Work (Optional)</label>
+              <input
+                id="resolve-what-failed"
+                value={whatFailed}
+                onChange={(e) => setWhatFailed(e.target.value)}
+                placeholder="e.g. Restarting pods did not fix it"
+                className="w-full px-3 py-2 rounded-lg bg-[#0A0A0F] border border-white/15 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              />
+            </div>
             <button
               type="submit"
               disabled={savingResolve}
-              className="w-full py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-semibold"
+              className="w-full py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
             >
               {savingResolve ? 'Saving to Hindsight...' : 'Save Lesson to Hindsight'}
             </button>
@@ -423,31 +446,39 @@ export const ProjectDashboardPage: React.FC = () => {
 
       {/* Override Modal */}
       {overrideTarget && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-          <form onSubmit={handleOverrideSubmit} className="bg-[#111118] border border-white/15 rounded-xl p-6 max-w-md w-full space-y-4">
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true" aria-label="Security Lead Override">
+          <form onSubmit={handleOverrideSubmit} className="bg-[#12161F] border border-white/15 rounded-xl p-6 max-w-md w-full space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-white">Security Lead Override ({overrideTarget.incidentId})</h3>
-              <button type="button" onClick={() => setOverrideTarget(null)} className="text-slate-400 hover:text-white">
+              <button type="button" aria-label="Close modal" onClick={() => setOverrideTarget(null)} className="p-1 rounded text-slate-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <input
-              required
-              value={overrideReason}
-              onChange={(e) => setOverrideReason(e.target.value)}
-              placeholder="Reason (e.g. False positive mock JWT in tests/fixtures/auth.json)"
-              className="w-full px-3 py-2 rounded-lg bg-[#0A0A0F] border border-white/15 text-xs text-white"
-            />
-            <input
-              value={allowlistPath}
-              onChange={(e) => setAllowlistPath(e.target.value)}
-              placeholder="Optional file pattern to allowlist (e.g. tests/fixtures/auth.json)"
-              className="w-full px-3 py-2 rounded-lg bg-[#0A0A0F] border border-white/15 text-xs text-white"
-            />
+            <div>
+              <label htmlFor="override-reason" className="block text-xs font-medium text-slate-300 mb-1">Override Reason</label>
+              <input
+                id="override-reason"
+                required
+                value={overrideReason}
+                onChange={(e) => setOverrideReason(e.target.value)}
+                placeholder="e.g. False positive mock JWT in tests/fixtures/auth.json"
+                className="w-full px-3 py-2 rounded-lg bg-[#0A0A0F] border border-white/15 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              />
+            </div>
+            <div>
+              <label htmlFor="override-allowlist" className="block text-xs font-medium text-slate-300 mb-1">Allowlist Pattern (Optional)</label>
+              <input
+                id="override-allowlist"
+                value={allowlistPath}
+                onChange={(e) => setAllowlistPath(e.target.value)}
+                placeholder="e.g. tests/fixtures/auth.json"
+                className="w-full px-3 py-2 rounded-lg bg-[#0A0A0F] border border-white/15 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              />
+            </div>
             <button
               type="submit"
               disabled={savingOverride}
-              className="w-full py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-xs font-semibold"
+              className="w-full py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
             >
               {savingOverride ? 'Applying Override...' : 'Confirm Override & Teach Hindsight'}
             </button>

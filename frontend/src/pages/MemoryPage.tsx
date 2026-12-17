@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { 
-  Brain, 
   Search, 
   Sparkles, 
   ShieldCheck, 
@@ -56,40 +55,17 @@ export const MemoryPage: React.FC = () => {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/80 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
         <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-purple-950/60 border border-purple-800/50">
-              <Brain className="w-5 h-5 text-purple-400" />
-            </div>
-            <h1 className="text-2xl font-bold text-white tracking-tight">Hindsight Incident Memory Bank</h1>
-          </div>
+          <h1 className="text-xl font-semibold text-slate-100 tracking-tight">Hindsight Memory Bank</h1>
           <p className="text-sm text-slate-400 mt-1">
-            Persistent experience repository retaining real incident outcomes, root causes, and prevention lessons.
+            Retained incident outcomes, root causes, and prevention lessons.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-mono px-3 py-1 rounded-lg bg-purple-950/60 text-purple-300 border border-purple-800/50">
-            Bank: <code className="font-bold">sentinel-incident-memory</code>
-          </span>
-        </div>
-      </div>
-
-      {/* Core Mission Banner */}
-      <div className="p-5 bg-gradient-to-r from-purple-950/30 via-slate-900 to-surface border border-purple-900/40 rounded-xl flex items-center justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-purple-400" />
-            <h3 className="text-sm font-semibold text-white">Experience-Driven Cybersecurity</h3>
-          </div>
-          <p className="text-xs text-slate-300">
-            "The system remembers what happened and what worked." Every post-mortem resolution transforms into future defense capability.
-          </p>
-        </div>
         <Link
           to="/learning"
-          className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-medium transition flex items-center gap-1.5 shrink-0"
+          className="px-3.5 py-2 bg-[#12161F] hover:bg-white/5 text-slate-200 border border-white/10 rounded-lg text-xs font-medium transition flex items-center gap-1.5 shrink-0"
         >
           View Learning Timeline <ArrowRight className="w-3.5 h-3.5" />
         </Link>
@@ -102,15 +78,15 @@ export const MemoryPage: React.FC = () => {
         </div>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-surface border border-border rounded-xl p-4 space-y-1">
-          <span className="text-xs font-mono text-purple-400 uppercase">Retained Experience Capsules</span>
-          <div className="text-2xl font-bold text-white">{memories.length} Capsules</div>
+        <div className="bg-surface border border-border rounded-xl p-5 space-y-1">
+          <span className="text-xs font-medium text-slate-400">Retained Experience Capsules</span>
+          <div className="text-2xl font-semibold text-white tabular-nums">{memories.length} Capsules</div>
           <p className="text-xs text-slate-400">Validated resolutions, root causes, and containment runbooks</p>
         </div>
 
-        <div className="bg-surface border border-border rounded-xl p-4 space-y-1">
-          <span className="text-xs font-mono text-accent uppercase">Outcome Retention Rate</span>
-          <div className="text-2xl font-bold text-white">
+        <div className="bg-surface border border-border rounded-xl p-5 space-y-1">
+          <span className="text-xs font-medium text-slate-400">Outcome Retention Rate</span>
+          <div className="text-2xl font-semibold text-white tabular-nums">
             {memories.length === 0
               ? '0%'
               : `${Math.round((memories.filter((m) => Boolean(m.past_outcome)).length / memories.length) * 100)}%`}
@@ -118,9 +94,9 @@ export const MemoryPage: React.FC = () => {
           <p className="text-xs text-slate-400">Retained cases with confirmed, documented outcomes</p>
         </div>
 
-        <div className="bg-surface border border-border rounded-xl p-4 space-y-1">
-          <span className="text-xs font-mono text-primary-light uppercase">Active Memory Bank</span>
-          <div className="text-2xl font-bold text-white">sentinel-incident-memory</div>
+        <div className="bg-surface border border-border rounded-xl p-5 space-y-1">
+          <span className="text-xs font-medium text-slate-400">Active Memory Bank</span>
+          <div className="text-2xl font-semibold text-white font-mono">sentinel-incident-memory</div>
           <p className="text-xs text-slate-400">Queried during triage via semantic + pattern recall</p>
         </div>
       </div>

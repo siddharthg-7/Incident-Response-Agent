@@ -6,21 +6,25 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+      },
       colors: {
-        background: "#090d16",
-        surface: "#0f172a",
-        surfaceHover: "#1e293b",
-        border: "#1e293b",
+        background: "#09090B",
+        surface: "#111216",
+        surfaceHover: "#181A20",
+        border: "#23262F",
         primary: {
-          DEFAULT: "#0284c7",
-          hover: "#0369a1",
-          light: "#38bdf8"
+          DEFAULT: "#10B981",
+          hover: "#059669",
+          light: "#34D399",
         },
-        accent: "#10b981",
-        warning: "#f59e0b",
-        danger: "#ef4444"
-      }
+        accent: "#10B981",
+        warning: "#F59E0B",
+        danger: "#EF4444",
+      },
     },
   },
   plugins: [],
-}
+};

@@ -52,81 +52,63 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border/80 pb-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-5">
         <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            <h1 className="text-2xl font-bold text-white tracking-tight">Security Operations Dashboard</h1>
-            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
-              SOC Threat Level: ELEVATED
-            </span>
-          </div>
+          <h1 className="text-xl font-semibold text-slate-100 tracking-tight">Operations Overview</h1>
           <p className="text-sm text-slate-400 mt-1">
-            Real-time incident monitoring, Hindsight-accelerated triage, and adaptive experience retention.
+            Active alerts, Hindsight recall coverage, and resolved post-mortems.
           </p>
-        </div>
-
-        {/* Demo Mode Notice */}
-        <div className="flex items-center gap-2">
-          <span className={`text-[11px] font-mono px-2.5 py-1 rounded-lg flex items-center gap-1.5 border ${
-            isMock 
-              ? 'text-purple-300 bg-purple-950/60 border-purple-800/50' 
-              : 'text-accent bg-emerald-950/60 border-emerald-800/50'
-          }`}>
-            <Brain className="w-3.5 h-3.5" />
-            {isMock ? 'Mock API Active' : 'FastAPI Connected'}
-          </span>
         </div>
       </div>
 
-      {/* Primary KPI & Memory Summary Cards (Section 2.D) */}
+      {/* Primary KPI Summary Cards */}
       {error && (
         <div className="p-4 rounded-xl bg-red-950/50 border border-red-800/60 text-xs text-red-200">
           Backend error: {error}
         </div>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-surface border border-border rounded-xl p-5 hover:border-slate-700 transition">
+        <div className="bg-[#12161F] border border-white/10 rounded-xl p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-slate-400 uppercase">Active Incidents</span>
-            <ShieldAlert className="w-5 h-5 text-warning" />
+            <span className="text-xs font-medium text-slate-400">Active Incidents</span>
+            <ShieldAlert className="w-4 h-4 text-amber-400" />
           </div>
-          <div className="text-3xl font-bold text-white mt-2">{activeIncidents.length}</div>
+          <div className="text-3xl font-semibold text-white mt-2 tabular-nums">{activeIncidents.length}</div>
           <p className="text-xs text-slate-400 mt-1">
-            <span className="text-danger font-semibold">{criticalCount} Critical</span>, {highCount} High priority
+            {criticalCount} Critical, {highCount} High
           </p>
         </div>
 
-        <div className="bg-surface border border-purple-900/40 rounded-xl p-5 hover:border-purple-800/60 transition">
+        <div className="bg-[#12161F] border border-white/10 rounded-xl p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-purple-300 uppercase">Past Incidents Retained</span>
-            <Brain className="w-5 h-5 text-purple-400" />
+            <span className="text-xs font-medium text-slate-400">Retained Post-Mortems</span>
+            <Brain className="w-4 h-4 text-emerald-400" />
           </div>
-          <div className="text-3xl font-bold text-white mt-2">
+          <div className="text-3xl font-semibold text-white mt-2 tabular-nums">
             {resolvedIncidents.length}
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Experience capsules in <code className="text-purple-300 font-mono text-[10px]">sentinel-incident-memory</code>
+            Stored in Hindsight memory
           </p>
         </div>
 
-        <div className="bg-surface border border-border rounded-xl p-5 hover:border-slate-700 transition">
+        <div className="bg-[#12161F] border border-white/10 rounded-xl p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-accent uppercase">Incident Patterns Tracked</span>
-            <Layers className="w-5 h-5 text-accent" />
+            <span className="text-xs font-medium text-slate-400">Incident Patterns</span>
+            <Layers className="w-4 h-4 text-slate-400" />
           </div>
-          <div className="text-3xl font-bold text-white mt-2">
-            {new Set(incidents.map((i) => i.incident_type)).size} Patterns
+          <div className="text-3xl font-semibold text-white mt-2 tabular-nums">
+            {new Set(incidents.map((i) => i.incident_type)).size}
           </div>
-          <p className="text-xs text-slate-400 mt-1">Distinct attack &amp; failure vectors</p>
+          <p className="text-xs text-slate-400 mt-1">Distinct failure &amp; attack types</p>
         </div>
 
-        <div className="bg-surface border border-border rounded-xl p-5 hover:border-slate-700 transition">
+        <div className="bg-[#12161F] border border-white/10 rounded-xl p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-primary-light uppercase">Memory Influence Rate</span>
-            <Sparkles className="w-5 h-5 text-primary-light" />
+            <span className="text-xs font-medium text-slate-400">Memory Influence Rate</span>
+            <Sparkles className="w-4 h-4 text-emerald-400" />
           </div>
-          <div className="text-3xl font-bold text-white mt-2">
+          <div className="text-3xl font-semibold text-white mt-2 tabular-nums">
             {(() => {
               const withRec = incidents.filter((i) => i.recommendation);
               if (withRec.length === 0) return '0%';
@@ -135,7 +117,7 @@ export const DashboardPage: React.FC = () => {
             })()}
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Recommendations enriched by prior post-mortems
+            Enriched by prior post-mortems
           </p>
         </div>
       </div>
@@ -148,74 +130,69 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="p-3 bg-danger/10 border border-danger/25 rounded-lg flex items-center justify-between">
+          <div className="p-3.5 bg-danger/10 border border-danger/25 rounded-lg flex items-center justify-between">
             <div>
-              <span className="text-[11px] font-mono text-danger font-semibold uppercase block">Critical</span>
-              <span className="text-xl font-bold text-white mt-0.5 block">{criticalCount}</span>
+              <span className="text-xs text-danger font-medium block">Critical</span>
+              <span className="text-xl font-semibold text-white mt-0.5 block tabular-nums">{criticalCount}</span>
             </div>
             <span className="text-xs text-danger/80">Immediate</span>
           </div>
 
-          <div className="p-3 bg-amber-950/20 border border-warning/25 rounded-lg flex items-center justify-between">
+          <div className="p-3.5 bg-warning/10 border border-warning/25 rounded-lg flex items-center justify-between">
             <div>
-              <span className="text-[11px] font-mono text-warning font-semibold uppercase block">High</span>
-              <span className="text-xl font-bold text-white mt-0.5 block">{highCount}</span>
+              <span className="text-xs text-warning font-medium block">High</span>
+              <span className="text-xl font-semibold text-white mt-0.5 block tabular-nums">{highCount}</span>
             </div>
             <span className="text-xs text-warning/80">Urgent</span>
           </div>
 
-          <div className="p-3 bg-blue-950/20 border border-blue-800/30 rounded-lg flex items-center justify-between">
+          <div className="p-3.5 bg-background border border-border rounded-lg flex items-center justify-between">
             <div>
-              <span className="text-[11px] font-mono text-blue-400 font-semibold uppercase block">Medium</span>
-              <span className="text-xl font-bold text-white mt-0.5 block">{mediumCount}</span>
+              <span className="text-xs text-slate-300 font-medium block">Medium</span>
+              <span className="text-xl font-semibold text-white mt-0.5 block tabular-nums">{mediumCount}</span>
             </div>
-            <span className="text-xs text-blue-400/80">Standard</span>
+            <span className="text-xs text-slate-400">Standard</span>
           </div>
 
-          <div className="p-3 bg-slate-900 border border-slate-800 rounded-lg flex items-center justify-between">
+          <div className="p-3.5 bg-background border border-border rounded-lg flex items-center justify-between">
             <div>
-              <span className="text-[11px] font-mono text-slate-400 font-semibold uppercase block">Low</span>
-              <span className="text-xl font-bold text-white mt-0.5 block">{lowCount}</span>
+              <span className="text-xs text-slate-400 font-medium block">Low</span>
+              <span className="text-xl font-semibold text-white mt-0.5 block tabular-nums">{lowCount}</span>
             </div>
-            <span className="text-xs text-slate-400">Informational</span>
+            <span className="text-xs text-slate-400">Info</span>
           </div>
         </div>
       </div>
 
-      {/* Quick Actions (Section 2.E) */}
-      <div className="p-6 bg-gradient-to-r from-primary/15 via-purple-950/20 to-surface border border-primary/30 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Quick Actions */}
+      <div className="p-5 bg-[#12161F] border border-white/10 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded bg-primary text-white text-[11px] font-mono font-semibold">
-              PRIMARY DEMO SCENARIO
-            </span>
-            <h3 className="text-base font-semibold text-white">Investigate SSH Brute-Force ({demoIncidentId})</h3>
-          </div>
-          <p className="text-sm text-slate-300">
-            Follow the complete loop: Telemetry Evidence → AI Analysis → Hindsight Recall ({demoIncidentId === 'INC-009' ? 'INC-001' : 'INC-2026-001'}) → Contextual Recommendation → Resolution & Retain.
+          <h3 className="text-sm font-semibold text-white">Next Investigation: {demoIncidentId}</h3>
+          <p className="text-xs text-slate-400">
+            Analyze telemetry, recall similar past incidents from Hindsight, and retain the post-mortem lesson.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             to={`/incidents/${demoIncidentId}`}
-            className="px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg text-xs font-semibold transition flex items-center gap-2 shadow-sm"
+            className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"
           >
             <Play className="w-3.5 h-3.5" />
             Investigate {demoIncidentId}
           </Link>
           <Link
             to="/memory"
-            className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-medium transition flex items-center gap-1.5"
+            className="px-3.5 py-2 bg-[#0B0D12] hover:bg-white/5 text-slate-200 border border-white/10 rounded-lg text-xs font-medium transition flex items-center gap-1.5"
           >
-            <Brain className="w-3.5 h-3.5 text-purple-400" />
+            <Brain className="w-3.5 h-3.5 text-slate-400" />
             View Memory Bank
           </Link>
           <Link
             to="/learning"
-            className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-medium transition flex items-center gap-1.5"
+            className="px-3.5 py-2 bg-[#0B0D12] hover:bg-white/5 text-slate-200 border border-white/10 rounded-lg text-xs font-medium transition flex items-center gap-1.5"
           >
-            <History className="w-3.5 h-3.5 text-accent" />
+            <History className="w-3.5 h-3.5 text-slate-400" />
             Learning Timeline
           </Link>
         </div>
