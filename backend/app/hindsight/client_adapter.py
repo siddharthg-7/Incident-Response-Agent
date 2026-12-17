@@ -67,9 +67,9 @@ class HindsightClientAdapter(BaseHindsightAdapter):
                 for item in raw_results:
                     formatted.append({
                         "id": item.get("id", ""),
-                        "content": item.get("content", item.get("text", "")),
-                        "metadata": item.get("metadata", {}),
-                        "score": item.get("score", 0.0)
+                        "content": item.get("content") or item.get("text") or "",
+                        "metadata": item.get("metadata") or {},
+                        "score": item.get("score") or 0.8
                     })
                 return formatted
         except Exception as exc:

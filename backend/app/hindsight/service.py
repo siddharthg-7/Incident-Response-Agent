@@ -114,8 +114,8 @@ class HindsightService:
 
         recalled = []
         for match in raw_matches:
-            meta = match.get("metadata", {})
-            content = match.get("content", "")
+            meta = match.get("metadata") or {}
+            content = match.get("content") or ""
             
             # Extract root cause and lessons from metadata or text
             root_cause = meta.get("root_cause")
