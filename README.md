@@ -3,6 +3,8 @@
 > **Always-On Incident Response & Security Shield powered by Hindsight Persistent Memory.**  
 > Detects leaked secrets and runtime outages 24/7, redacts credentials before AI or storage ever sees them, executes reversible containment, and learns from every human-verified post-mortem.
 
+**48-Second 3D Interactive Demo:** [Open Live 3D Walkthrough (`http://localhost:5173/demo.html`)](http://localhost:5173/demo.html) · [Demo Video (`Sentinel_Memory_Demo.mp4`)](Sentinel_Memory_Demo.mp4)
+
 ![Sentinel Memory Always-On Pipeline](docs/assets/sentinel-hero-flow.gif)
 
 ---

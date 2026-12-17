@@ -1,179 +1,79 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FileText, Info, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { api } from '../services/api';
-import { AuditLogEntry } from '../types';
-import { LoadingState, EmptyState } from '../components/common';
 
 export const AuditTrailPage: React.FC = () => {
-  const [logs, setLogs] = useState<AuditLogEntry[]>([]);
-  const [projectsChecked, setProjectsChecked] = useState<number>(0);
-  const [isMock, setIsMock] = useState<boolean>(api.isMockMode());
+  const [logs, setLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadAuditData = () => {
-    setLoading(true);
-    setError(null);
-    api.listAuditLogs()
-      .then((res) => {
-        setLogs(res.logs);
-        setProjectsChecked(res.projectsChecked);
-        setIsMock(res.isMock);
-      })
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : 'Failed to query project audit logs from backend');
-      })
-      .finally(() => setLoading(false));
-  };
 
   useEffect(() => {
-    loadAuditData();
+    api.listProjects()
+      .then(async (projects) => {
+        const dashboards = await Promise.all(projects.map((p) => api.getProjectDashboard(p.id)));
+        const merged = dashboards.flatMap((d) =>
+          (d.audit_logs || []).map((a: any) => ({ ...a, project_name: d.project.name }))
+        );
+        setLogs(merged);
+      })
+      .catch(() => setLogs([]))
+      .finally(() => setLoading(false));
   }, []);
 
   return (
-    <div className="space-y-5 max-w-[1200px] mx-auto pb-10">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-semibold text-zinc-900 tracking-tight">Audit Trail</h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Immutable containment actions and security-lead override records from project dashboards.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={loadAuditData}
-          className="px-3 py-1.5 bg-white hover:bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 self-start sm:self-auto"
-        >
-          <RefreshCw className="w-3.5 h-3.5 text-zinc-500" />
-          <span>Refresh</span>
-        </button>
+    <motion.div
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.15 }}
+      className="space-y-6 max-w-6xl mx-auto pb-12"
+    >
+      <div>
+        <h1 className="text-2xl font-semibold text-[#141413] tracking-tight">Containment Audit Trail</h1>
+        <p className="text-sm text-[#666662] mt-1">
+          Immutable log of reversible autonomous blocks and security-lead rollbacks.
+        </p>
       </div>
 
-      {/* Honest Backend Capability Banner */}
-      <div className="bg-white border border-zinc-200 rounded-xl p-4 flex items-start gap-3 text-xs shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-        <Info className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
-        <div className="space-y-1 text-zinc-600 leading-relaxed">
-          <div className="font-semibold text-zinc-900">Backend Audit Log Coverage</div>
-          {isMock ? (
-            <p>
-              Mock mode is enabled (<code className="font-mono text-zinc-800">VITE_USE_MOCK_API=true</code>). A
-              dedicated global <code className="font-mono text-zinc-800">GET /api/audit-logs</code> endpoint does not
-              exist in the backend, and fabricated audit records are intentionally withheld. Connect to the live backend
-              with seeded projects or webhook containment events to inspect real{' '}
-              <code className="font-mono text-zinc-800">AuditLogModel</code> entries.
-            </p>
-          ) : (
-            <p>
-              Showing real <code className="font-mono text-zinc-800">AuditLogModel</code> entries aggregated across{' '}
-              <strong>{projectsChecked}</strong> project{projectsChecked === 1 ? '' : 's'} via{' '}
-              <code className="font-mono text-zinc-800">GET /api/projects/&#123;project_id&#125;/dashboard</code>. Note:
-              a standalone global <code className="font-mono text-zinc-800">GET /api/audit-logs</code> endpoint for
-              unassigned incidents is not implemented on the backend.
-            </p>
-          )}
-        </div>
-      </div>
-
-      {error && (
-        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
-          Backend error: {error}
-        </div>
-      )}
-
-      {/* Audit Log Table */}
-      <div className="bg-white border border-zinc-200 rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-        <div className="px-5 py-3.5 border-b border-zinc-200 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <FileText className="w-4 h-4 text-zinc-500" />
-            <h2 className="text-sm font-semibold text-zinc-900">Containment &amp; Override Ledger</h2>
-          </div>
-          <span className="text-[11px] text-zinc-500 tabular-nums">{logs.length} records</span>
-        </div>
-
+      <div className="bg-white border border-[#E5E5E0] rounded-lg overflow-hidden">
         {loading ? (
-          <LoadingState message="Querying backend project audit logs..." />
+          <div className="p-6 space-y-3">
+            <div className="h-8 bg-[#EFEFEA] rounded animate-pulse" />
+            <div className="h-8 bg-[#EFEFEA] rounded animate-pulse" />
+          </div>
         ) : logs.length === 0 ? (
-          <EmptyState
-            title="No Audit Records Available"
-            description={
-              isMock
-                ? 'Audit entries are only produced by the live backend containment pipeline and security-lead overrides.'
-                : 'No containment or override audit log entries have been recorded across registered projects yet.'
-            }
-            icon={<ShieldCheck className="w-5 h-5 text-zinc-400" />}
-          />
+          <div className="p-8 text-center text-xs text-[#666662]">No containment audit entries recorded yet.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-zinc-200 bg-zinc-50/70 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-                  <th className="py-2.5 px-4">Audit ID</th>
-                  <th className="py-2.5 px-4">Project</th>
-                  <th className="py-2.5 px-4">Incident</th>
-                  <th className="py-2.5 px-4">Action</th>
-                  <th className="py-2.5 px-4">Target</th>
-                  <th className="py-2.5 px-4">Status</th>
-                  <th className="py-2.5 px-4">Timestamp</th>
+                <tr className="border-b border-[#E5E5E0] bg-[#F7F7F5] text-[#666662] font-medium">
+                  <th className="py-2.5 px-5">Project</th>
+                  <th className="py-2.5 px-5">Incident</th>
+                  <th className="py-2.5 px-5">Action</th>
+                  <th className="py-2.5 px-5">Target</th>
+                  <th className="py-2.5 px-5">Status</th>
+                  <th className="py-2.5 px-5 text-right">Timestamp</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {logs.map((entry) => (
-                  <tr key={entry.id} className="hover:bg-zinc-50/70 transition-colors">
-                    <td className="py-3 px-4 font-mono text-[11px] text-zinc-700 whitespace-nowrap">
-                      {entry.id}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      {entry.project_id ? (
-                        <Link
-                          to={`/projects/${entry.project_id}`}
-                          className="text-zinc-900 font-medium hover:underline"
-                        >
-                          {entry.project_name || entry.project_id}
-                        </Link>
-                      ) : (
-                        <span className="text-zinc-500">—</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 font-mono text-[11px] whitespace-nowrap">
-                      <Link to={`/incidents/${entry.incident_id}`} className="text-zinc-800 hover:underline">
-                        {entry.incident_id}
+              <tbody className="divide-y divide-[#E5E5E0]">
+                {logs.map((a) => (
+                  <tr key={a.id} className="hover:bg-[#F7F7F5]/60">
+                    <td className="py-3 px-5 font-medium text-[#141413]">{a.project_name}</td>
+                    <td className="py-3 px-5 font-mono">
+                      <Link to={`/incidents/${a.incident_id}`} className="text-[#141413] hover:underline">
+                        {a.incident_id}
                       </Link>
                     </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-zinc-800 whitespace-nowrap">
-                      {entry.action_type}
-                    </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-zinc-600 whitespace-nowrap">
-                      {entry.target}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <span
-                        className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded border ${
-                          entry.status === 'OVERRIDDEN'
-                            ? 'bg-amber-50 text-amber-800 border-amber-200'
-                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        }`}
-                      >
-                        {entry.status === 'OVERRIDDEN' && <RotateCcw className="w-3 h-3" />}
-                        {entry.status}
+                    <td className="py-3 px-5 font-mono text-[#141413]">{a.action_type}</td>
+                    <td className="py-3 px-5 font-mono text-[#666662]">{a.target}</td>
+                    <td className="py-3 px-5">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-[#141413]">
+                        <span className={`w-1.5 h-1.5 rounded-full ${a.status === 'OVERRIDDEN' ? 'bg-[#D97706]' : 'bg-[#16A34A]'}`} />
+                        {a.status === 'OVERRIDDEN' ? 'Overridden' : 'Active'}
                       </span>
-                      {entry.override_reason && (
-                        <div className="text-[11px] text-zinc-500 mt-0.5 max-w-xs truncate">
-                          {entry.overridden_by}: {entry.override_reason}
-                        </div>
-                      )}
                     </td>
-                    <td className="py-3 px-4 text-[11px] text-zinc-500 whitespace-nowrap tabular-nums">
-                      {entry.created_at
-                        ? new Date(entry.created_at).toLocaleString([], {
-                            day: '2-digit',
-                            month: 'short',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })
-                        : '—'}
+                    <td className="py-3 px-5 text-right font-mono text-[#666662] tabular-nums">
+                      {a.created_at ? new Date(a.created_at).toLocaleString() : '—'}
                     </td>
                   </tr>
                 ))}
@@ -182,8 +82,6 @@ export const AuditTrailPage: React.FC = () => {
           </div>
         )}
       </div>
-    </div>
+    </motion.div>
   );
 };
-
-export default AuditTrailPage;

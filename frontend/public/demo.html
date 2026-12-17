@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentinel Memory — 48s 3D Product Demo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #09090B; color: #F4F4F5;
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+    /* Clean top bar */
+    .hud-top {
+      position: fixed; top: 24px; left: 32px; right: 32px; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between;
+      pointer-events: none;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+    .brand-dot { width: 9px; height: 9px; border-radius: 999px; background: #10B981; }
+    .timer {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 12px; color: #94A3B8;
+      background: rgba(17, 18, 22, 0.85); border: 1px solid rgba(255,255,255,0.1);
+      padding: 6px 12px; border-radius: 8px;
+    }
+
+    /* Real app glass frame (right side) */
+    .screen-card {
+      position: fixed; right: 36px; top: 76px; bottom: 88px; width: min(52vw, 920px); z-index: 8;
+      border-radius: 14px; overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: #111216;
+      box-shadow: 0 28px 80px rgba(0,0,0,0.75);
+      display: flex; flex-direction: column;
+    }
+    .screen-bar {
+      height: 36px; background: #0D0E12; border-bottom: 1px solid rgba(255,255,255,0.08);
+      display: flex; align-items: center; justify-content: space-between; padding: 0 14px;
+      font-size: 12px; color: #94A3B8; font-family: 'JetBrains Mono', monospace;
+    }
+    .screen-body { position: relative; flex: 1; overflow: hidden; background: #09090B; }
+    .screen-body img {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: contain; object-position: center center;
+      opacity: 0; transition: opacity 0.35s ease;
+    }
+    .screen-body img.active { opacity: 1; }
+
+    /* Left narrative card */
+    .story-card {
+      position: fixed; left: 32px; bottom: 88px; width: min(38vw, 520px); z-index: 10;
+      background: rgba(17, 18, 22, 0.88); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 20px 22px;
+    }
+    .act-tag {
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #34D399;
+      margin-bottom: 6px;
+    }
+    .act-title { font-size: 20px; font-weight: 600; color: #F4F4F5; line-height: 1.25; margin-bottom: 8px; }
+    .act-desc { font-size: 13.5px; color: #CBD5E1; line-height: 1.5; }
+
+    /* Bottom controls */
+    .controls {
+      position: fixed; left: 32px; right: 32px; bottom: 24px; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .btn-group { display: flex; align-items: center; gap: 8px; }
+    button {
+      background: #111216; color: #E2E8F0; border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 8px; padding: 7px 14px; font-size: 12px; font-weight: 500; cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    button:hover { background: #181A20; border-color: rgba(255,255,255,0.28); }
+    button.primary { background: #10B981; color: #09090B; border-color: #10B981; font-weight: 600; }
+    button.primary:hover { background: #34D399; }
+    button.active-act { border-color: #10B981; color: #34D399; }
+
+    .progress-wrap {
+      flex: 1; max-width: 480px; height: 6px; background: #181A20;
+      border-radius: 999px; overflow: hidden; border: 1px solid rgba(255,255,255,0.06);
+    }
+    .progress-fill { height: 100%; width: 0%; background: #10B981; }
+  </style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+
+  <div class="hud-top">
+    <div class="brand"><div class="brand-dot"></div><span>Sentinel Memory — Live 3D Walkthrough</span></div>
+    <div class="timer" id="timerLabel">00:00 / 00:48</div>
+  </div>
+
+  <div class="screen-card">
+    <div class="screen-bar">
+      <span id="screenUrl">localhost:5173/dashboard</span>
+      <span id="screenBadge" style="color:#34D399;">LIVE APP</span>
+    </div>
+    <div class="screen-body" id="screenBody">
+      <img src="/demo-shots/shot1_overview.png" class="active" data-act="0" alt="Operations Overview" />
+      <img src="/demo-shots/shot2_payments_leak.png" data-act="1" alt="Payments API Secret Leak" />
+      <img src="/demo-shots/shot4_repeat_recall.png" data-act="2" alt="Hindsight Recall and Charts" />
+      <img src="/demo-shots/shot5_auth_onboarding.png" data-act="3" alt="Auth Service Onboarding" />
+    </div>
+  </div>
+
+  <div class="story-card">
+    <div class="act-tag" id="actTag">ACT 1 / 4 — ALWAYS-ON DETECTION</div>
+    <div class="act-title" id="actTitle">24/7 Webhooks Without Manual Triggers</div>
+    <div class="act-desc" id="actDesc">GitHub push events and 5xx log streams enter the pipeline continuously, returning 202 Accepted in under 200ms.</div>
+  </div>
+
+  <div class="controls" id="controlsBar">
+    <div class="btn-group">
+      <button class="primary" id="playBtn">Pause</button>
+      <button id="restartBtn">Restart</button>
+      <button data-jump="0" class="active-act">1. Ingest</button>
+      <button data-jump="12">2. Redact &amp; Contain</button>
+      <button data-jump="24">3. Hindsight Recall</button>
+      <button data-jump="36">4. Onboarding</button>
+    </div>
+    <div class="progress-wrap"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+
+  <script src="/vendor/three.min.js"></script>
+  <script>
+    const TOTAL_DURATION = 48.0;
+    const ACTS = [
+      {
+        start: 0, end: 12,
+        tag: "ACT 1 / 4 — ALWAYS-ON DETECTION",
+        title: "24/7 Webhooks Without Manual Triggers",
+        desc: "GitHub push hooks and runtime 5xx streams enter FastAPI, verify HMAC/Bearer auth, and return 202 Accepted in under 200ms.",
+        url: "localhost:5173/dashboard",
+        badge: "INGRESS ACTIVE",
+        cam: [-4.5, 4.2, 11.5], look: [-1.5, 1.0, 0]
+      },
+      {
+        start: 12, end: 24,
+        tag: "ACT 2 / 4 — REDACT & CONTAIN",
+        title: "Ingestion-First Redaction & Safe Blocking",
+        desc: "Exposed Stripe/AWS keys are masked (***REDACTED***) before Groq, DB, or Hindsight. PRs are blocked reversibly without touching code.",
+        url: "localhost:5173/projects/proj-payments",
+        badge: "P0 CONTAINED",
+        cam: [-1.5, 3.6, 9.8], look: [-0.8, 1.2, 0]
+      },
+      {
+        start: 24, end: 36,
+        tag: "ACT 3 / 4 — HINDSIGHT MEMORY",
+        title: "Recall Proven Fixes & Warn Against Failed Ones",
+        desc: "Repeat incidents query project-<slug> and kb-<slug> in Hindsight Cloud, surfacing past root causes and what did not work.",
+        url: "localhost:5173/projects/proj-payments",
+        badge: "MEMORY RECALLED",
+        cam: [1.8, 3.8, 10.2], look: [0.4, 1.2, 0]
+      },
+      {
+        start: 36, end: 48,
+        tag: "ACT 4 / 4 — COMPANY-LOYAL HANDOVER",
+        title: "Project-Owned Memory for Every New Hire",
+        desc: "Switch projects in the top bar to see MTTD drop (360s -> 45s) and query past outages even after senior engineers move on.",
+        url: "localhost:5173/projects/proj-auth",
+        badge: "MTTD: 360s -> 45s",
+        cam: [-2.8, 5.0, 12.2], look: [0.0, 1.0, -0.5]
+      }
+    ];
+
+    // Three.js 3D Server & Memory Vault Diorama
+    const canvas = document.getElementById("gl");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x09090B);
+    scene.fog = new THREE.FogExp2(0x09090B, 0.04);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(-4.5, 4.2, 11.5);
+
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.55));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.2);
+    keyLight.position.set(6, 10, 8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    scene.add(keyLight);
+
+    const emeraldLight = new THREE.PointLight(0x10B981, 2.2, 14);
+    emeraldLight.position.set(0, 2.8, 1);
+    scene.add(emeraldLight);
+
+    // Subtle floor grid
+    const grid = new THREE.GridHelper(28, 28, 0x23262F, 0x14161D);
+    grid.position.y = 0;
+    scene.add(grid);
+
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(30, 30),
+      new THREE.MeshStandardMaterial({ color: 0x0B0C10, roughness: 0.9, metalness: 0.1 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // 4 architectural 3D nodes placed behind z=0 so +Z corridor stays clear
+    const nodePositions = [
+      new THREE.Vector3(-5.2, 0, -1.5), // 1. Ingress
+      new THREE.Vector3(-2.6, 0, -2.0), // 2. Redactor
+      new THREE.Vector3(0.0,  0, -2.2), // 3. Hindsight Vault
+      new THREE.Vector3(2.6,  0, -1.5), // 4. Containment
+    ];
+    const nodeMeshes = [];
+    const rackMat = new THREE.MeshStandardMaterial({ color: 0x161821, roughness: 0.4, metalness: 0.6 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: 0x10B981, emissive: 0x10B981, emissiveIntensity: 0.7 });
+
+    nodePositions.forEach((pos, idx) => {
+      const group = new THREE.Group();
+      const h = idx === 2 ? 2.6 : 1.9;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, h, 1.15), rackMat);
+      body.position.y = h / 2;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      group.add(body);
+
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.08, 1.18), accentMat.clone());
+      strip.position.y = h - 0.18;
+      group.add(strip);
+
+      // Base plinth
+      const plinth = new THREE.Mesh(
+        new THREE.BoxGeometry(1.45, 0.12, 1.45),
+        new THREE.MeshStandardMaterial({ color: 0x1E202B, roughness: 0.7 })
+      );
+      plinth.position.y = 0.06;
+      group.add(plinth);
+
+      group.position.copy(pos);
+      scene.add(group);
+      nodeMeshes.push({ group, strip });
+    });
+
+    // Fiber-optic conduit curve connecting nodes
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-5.2, 0.3, -1.5),
+      new THREE.Vector3(-2.6, 0.3, -2.0),
+      new THREE.Vector3(0.0,  0.3, -2.2),
+      new THREE.Vector3(2.6,  0.3, -1.5),
+    ]);
+    const tube = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 64, 0.04, 8, false),
+      new THREE.MeshStandardMaterial({ color: 0x10B981, emissive: 0x064E3B, emissiveIntensity: 0.8 })
+    );
+    scene.add(tube);
+
+    // Traveling 3D data packets
+    const packets = [];
+    for (let i = 0; i < 4; i++) {
+      const pkt = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0x34D399, emissive: 0x10B981, emissiveIntensity: 1.4 })
+      );
+      scene.add(pkt);
+      packets.push({ mesh: pkt, offset: i * 0.25 });
+    }
+
+    // UI references
+    const timerLabel = document.getElementById("timerLabel");
+    const progressFill = document.getElementById("progressFill");
+    const actTag = document.getElementById("actTag");
+    const actTitle = document.getElementById("actTitle");
+    const actDesc = document.getElementById("actDesc");
+    const screenUrl = document.getElementById("screenUrl");
+    const screenBadge = document.getElementById("screenBadge");
+    const imgs = Array.from(document.querySelectorAll("#screenBody img"));
+    const jumpBtns = Array.from(document.querySelectorAll("button[data-jump]"));
+
+    let curTime = 0;
+    let playing = true;
+    let lastTs = performance.now();
+
+    function applyState(t) {
+      const wrapped = ((t % TOTAL_DURATION) + TOTAL_DURATION) % TOTAL_DURATION;
+      curTime = wrapped;
+      const actIdx = ACTS.findIndex(a => wrapped >= a.start && wrapped < a.end);
+      const act = ACTS[actIdx >= 0 ? actIdx : 0];
+
+      const sec = Math.floor(wrapped);
+      timerLabel.textContent = `00:${String(sec).padStart(2, "0")} / 00:48`;
+      progressFill.style.width = `${(wrapped / TOTAL_DURATION) * 100}%`;
+
+      actTag.textContent = act.tag;
+      actTitle.textContent = act.title;
+      actDesc.textContent = act.desc;
+      screenUrl.textContent = act.url;
+      screenBadge.textContent = act.badge;
+
+      imgs.forEach((img, idx) => img.classList.toggle("active", idx === actIdx));
+      jumpBtns.forEach((b, idx) => b.classList.toggle("active-act", idx === actIdx));
+
+      // Deterministic 3D camera + packets
+      camera.position.set(
+        act.cam[0] + Math.sin(wrapped * 0.25) * 0.35,
+        act.cam[1],
+        act.cam[2]
+      );
+      camera.lookAt(act.look[0], act.look[1], act.look[2]);
+
+      packets.forEach((p) => {
+        const u = (wrapped * 0.22 + p.offset) % 1.0;
+        p.mesh.position.copy(curve.getPointAt(u));
+      });
+
+      nodeMeshes.forEach((n, idx) => {
+        const active = idx === actIdx;
+        n.strip.material.emissiveIntensity = active ? 1.6 : 0.35;
+        n.strip.material.color.setHex(active ? 0x34D399 : 0x059669);
+      });
+
+      renderer.render(scene, camera);
+    }
+
+    window.__setTime = (t) => {
+      playing = false;
+      document.getElementById("controlsBar").style.display = "none";
+      applyState(t);
+    };
+
+    function tick(now) {
+      const dt = (now - lastTs) / 1000;
+      lastTs = now;
+      if (playing) {
+        applyState(curTime + dt);
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+
+    document.getElementById("playBtn").addEventListener("click", (e) => {
+      playing = !playing;
+      e.target.textContent = playing ? "Pause" : "Play";
+    });
+    document.getElementById("restartBtn").addEventListener("click", () => {
+      curTime = 0;
+      playing = true;
+      document.getElementById("playBtn").textContent = "Pause";
+      applyState(0);
+    });
+    jumpBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        curTime = Number(btn.dataset.jump);
+        applyState(curTime);
+      });
+    });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>

@@ -1,23 +1,13 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  RefreshCw,
-  Search,
-  Brain,
-  AlertTriangle,
-  Plus,
-  CheckCircle2,
-} from 'lucide-react';
+import { motion } from 'framer-motion';
+import { RefreshCw, Search, Plus } from 'lucide-react';
 import { api } from '../services/api';
 import { Incident, Severity } from '../types';
-import {
-  LoadingState,
-  ErrorState,
-  EmptyState,
-  SeverityIndicator,
-  StatusIndicator,
-} from '../components/common';
+import { SeverityDot, StatusDot } from '../components/common/StatusLabels';
 import { IncidentCreateModal } from '../components/incidents/IncidentCreateModal';
+
+const TYPE_CHIPS = ['All', 'SSH', 'PowerShell', 'Outbound', 'Authentication', 'Privilege'];
 
 export const IncidentsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -26,14 +16,11 @@ export const IncidentsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
-  // Filters & Search
   const [searchTerm, setSearchTerm] = useState('');
   const [severityFilter, setSeverityFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [typeFilter, setTypeFilter] = useState<string>('ALL');
+  const [typeFilter, setTypeFilter] = useState<string>('All');
   const [sortBy, setSortBy] = useState<'detected_at' | 'severity'>('detected_at');
-
-  const isMock = api.isMockMode();
 
   const loadData = () => {
     setLoading(true);
@@ -48,458 +35,211 @@ export const IncidentsPage: React.FC = () => {
     loadData();
   }, []);
 
-  const demoIncidentId = useMemo(() => {
-    if (isMock) {
-      return incidents.find((i) => i.id === 'INC-009')?.id || incidents[0]?.id || 'INC-009';
-    }
-    return incidents.find((i) => i.id === 'INC-2026-002')?.id || incidents[0]?.id || 'INC-2026-002';
-  }, [incidents, isMock]);
-
   const filteredIncidents = useMemo(() => {
+    const sevWeight: Record<Severity, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
     return incidents
       .filter((inc) => {
         if (searchTerm) {
-          const query = searchTerm.toLowerCase();
-          const matches =
-            inc.id.toLowerCase().includes(query) ||
-            inc.title.toLowerCase().includes(query) ||
-            inc.description.toLowerCase().includes(query) ||
-            (inc.source && inc.source.toLowerCase().includes(query)) ||
-            (inc.target && inc.target.toLowerCase().includes(query)) ||
-            inc.incident_type.toLowerCase().includes(query);
-          if (!matches) return false;
-        }
-
-        if (severityFilter !== 'ALL' && inc.severity !== severityFilter) {
-          return false;
-        }
-
-        if (statusFilter !== 'ALL') {
-          if (statusFilter === 'OPEN') {
-            if (inc.status !== 'OPEN' && inc.status !== 'NEW') return false;
-          } else if (inc.status !== statusFilter) {
-            return false;
-          }
-        }
-
-        if (typeFilter !== 'ALL') {
-          const q = typeFilter.toLowerCase();
-          const matchesType =
-            inc.incident_type.toLowerCase().includes(q) ||
+          const q = searchTerm.toLowerCase();
+          const hit =
+            inc.id.toLowerCase().includes(q) ||
             inc.title.toLowerCase().includes(q) ||
-            (q === 'authentication' &&
-              (inc.incident_type.toLowerCase().includes('auth') ||
-                inc.incident_type.toLowerCase().includes('credential') ||
-                inc.incident_type.toLowerCase().includes('session'))) ||
-            (q === 'outbound' &&
-              (inc.incident_type.toLowerCase().includes('egress') ||
-                inc.incident_type.toLowerCase().includes('outbound') ||
-                inc.incident_type.toLowerCase().includes('secret')));
-          if (!matchesType) return false;
+            inc.description.toLowerCase().includes(q) ||
+            (inc.source || '').toLowerCase().includes(q) ||
+            (inc.target || '').toLowerCase().includes(q);
+          if (!hit) return false;
         }
-
+        if (severityFilter !== 'ALL' && inc.severity !== severityFilter) return false;
+        if (statusFilter !== 'ALL' && inc.status !== statusFilter) return false;
+        if (typeFilter !== 'All') {
+          const hay = `${inc.incident_type} ${inc.title}`.toLowerCase();
+          if (!hay.includes(typeFilter.toLowerCase())) return false;
+        }
         return true;
       })
       .sort((a, b) => {
-        if (sortBy === 'severity') {
-          const rank: Record<Severity, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
-          return rank[b.severity] - rank[a.severity];
-        }
+        if (sortBy === 'severity') return (sevWeight[b.severity] || 0) - (sevWeight[a.severity] || 0);
         return new Date(b.detected_at).getTime() - new Date(a.detected_at).getTime();
       });
   }, [incidents, searchTerm, severityFilter, statusFilter, typeFilter, sortBy]);
 
-  // Filter-reactive queue analytics
-  const queueStats = useMemo(() => {
-    const total = filteredIncidents.length;
-    const crit = filteredIncidents.filter((i) => i.severity === 'CRITICAL').length;
-    const high = filteredIncidents.filter((i) => i.severity === 'HIGH').length;
-    const med = filteredIncidents.filter((i) => i.severity === 'MEDIUM').length;
-    const low = filteredIncidents.filter((i) => i.severity === 'LOW').length;
-
-    const categoryMap = new Map<string, number>();
-    for (const inc of filteredIncidents) {
-      const cat = inc.incident_type || 'general';
-      categoryMap.set(cat, (categoryMap.get(cat) || 0) + 1);
-    }
-    const topCategories = Array.from(categoryMap.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 3);
-
-    const resolved = filteredIncidents.filter(
-      (i) => i.status === 'RESOLVED' || i.status === 'POSTMORTEM_COMPLETE'
-    ).length;
-    const inTriage = filteredIncidents.filter(
-      (i) =>
-        i.status === 'ANALYZING' ||
-        i.status === 'ANALYZED' ||
-        i.status === 'INVESTIGATING' ||
-        i.status === 'IN_PROGRESS' ||
-        i.status === 'RECOMMENDATION_READY' ||
-        i.status === 'ACTION_REQUIRED'
-    ).length;
-    const fresh = Math.max(0, total - resolved - inTriage);
-    const withRecall = filteredIncidents.filter(
-      (i) => (i.recommendation?.recalled_experiences?.length || 0) > 0
-    ).length;
-
-    return {
-      total,
-      crit,
-      high,
-      med,
-      low,
-      topCategories,
-      resolved,
-      inTriage,
-      fresh,
-      withRecall,
-    };
-  }, [filteredIncidents]);
-
-  const handleCreateIncident = async (payload: any) => {
-    const created = await api.createIncident(payload);
-    loadData();
-    navigate(`/incidents/${created.id}`);
-  };
+  const demoCaseId = incidents.find((i) => i.id === 'INC-2026-002')?.id || incidents[0]?.id || 'INC-2026-002';
 
   return (
-    <div className="space-y-4 max-w-[1200px] mx-auto pb-10">
-      {/* Page Header */}
+    <motion.div
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.15 }}
+      className="space-y-5 max-w-6xl mx-auto pb-12"
+    >
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[22px] font-semibold text-zinc-900 tracking-tight">Security Incident Queue</h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Real-time security telemetry, active threat investigations, and retained historical response cases.
+          <h1 className="text-2xl font-semibold text-[#141413] tracking-tight">Security Incident Queue</h1>
+          <p className="text-sm text-[#666662] mt-1">
+            Triage incoming detections, inspect Hindsight matches, and track post-mortem retention.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <button
-            type="button"
             onClick={() => setIsCreateModalOpen(true)}
-            className="px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
+            className="h-8 px-3.5 rounded-md bg-[#141413] hover:bg-[#2B2B29] text-white text-xs font-medium inline-flex items-center gap-1.5"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Ingest Incident</span>
+            <Plus className="w-3.5 h-3.5" /> Ingest Incident
           </button>
-          <Link
-            to={`/incidents/${demoIncidentId}`}
-            className="px-3 py-1.5 bg-white hover:bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-lg text-xs font-medium transition-colors"
-          >
-            Demo Case ({demoIncidentId === 'INC-2026-002' ? 'INC-002' : demoIncidentId})
-          </Link>
           <button
-            type="button"
-            onClick={loadData}
-            className="px-3 py-1.5 bg-white hover:bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
+            onClick={() => navigate(`/incidents/${demoCaseId}`)}
+            className="h-8 px-3 rounded-md border border-[#E5E5E0] bg-white hover:bg-[#EFEFEA] text-[#141413] text-xs font-medium"
           >
-            <RefreshCw className="w-3.5 h-3.5 text-zinc-500" />
-            <span>Refresh</span>
+            Demo Case ({demoCaseId})
+          </button>
+          <button
+            onClick={loadData}
+            className="h-8 px-3 rounded-md border border-[#E5E5E0] bg-white hover:bg-[#EFEFEA] text-[#141413] text-xs font-medium inline-flex items-center gap-1.5"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
         </div>
       </div>
 
-      {/* Filter & Search Bar */}
-      <div className="bg-white border border-zinc-200 rounded-xl p-3.5 space-y-3 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-        <div className="flex flex-col lg:flex-row gap-2.5">
-          <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-2.5" />
+      {error && (
+        <div className="p-3.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#D9381E]">
+          {error}
+        </div>
+      )}
+
+      {/* Unified Filter Bar */}
+      <div className="bg-white border border-[#E5E5E0] rounded-lg p-4 space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div className="relative md:col-span-2">
+            <Search className="w-3.5 h-3.5 text-[#666662] absolute left-3 top-2.5" />
             <input
+              aria-label="Search incidents"
               type="text"
-              placeholder="Search by ID, keyword, IP, host, or attack pattern..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-white border border-zinc-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-emerald-500"
+              placeholder="Search ID, title, source IP, or target..."
+              className="w-full h-8 pl-8 pr-3 rounded-md border border-[#E5E5E0] bg-white text-xs text-[#141413]"
             />
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <select
+            aria-label="Filter by severity"
+            value={severityFilter}
+            onChange={(e) => setSeverityFilter(e.target.value)}
+            className="h-8 px-2.5 rounded-md border border-[#E5E5E0] bg-white text-xs text-[#141413]"
+          >
+            <option value="ALL">All Severities</option>
+            <option value="CRITICAL">Critical</option>
+            <option value="HIGH">High</option>
+            <option value="MEDIUM">Medium</option>
+            <option value="LOW">Low</option>
+          </select>
+          <div className="flex gap-2">
             <select
-              aria-label="Severity filter"
-              value={severityFilter}
-              onChange={(e) => setSeverityFilter(e.target.value)}
-              className="bg-white border border-zinc-200 rounded-lg px-2.5 py-1.5 text-xs text-zinc-700 focus:outline-none focus:border-emerald-500"
-            >
-              <option value="ALL">Severity: All Severities</option>
-              <option value="CRITICAL">Severity: Critical</option>
-              <option value="HIGH">Severity: High</option>
-              <option value="MEDIUM">Severity: Medium</option>
-              <option value="LOW">Severity: Low</option>
-            </select>
-
-            <select
-              aria-label="Status filter"
+              aria-label="Filter by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-white border border-zinc-200 rounded-lg px-2.5 py-1.5 text-xs text-zinc-700 focus:outline-none focus:border-emerald-500"
+              className="flex-1 h-8 px-2.5 rounded-md border border-[#E5E5E0] bg-white text-xs text-[#141413]"
             >
-              <option value="ALL">Status: All Statuses</option>
-              <option value="OPEN">Status: Open / New</option>
-              <option value="ANALYZING">Status: Analyzing</option>
-              <option value="INVESTIGATING">Status: Investigating</option>
-              <option value="RECOMMENDATION_READY">Status: Fix Ready</option>
-              <option value="ACTION_REQUIRED">Status: Action Required</option>
-              <option value="RESOLVED">Status: Resolved</option>
-              <option value="POSTMORTEM_COMPLETE">Status: Post-Mortem Complete</option>
+              <option value="ALL">All Statuses</option>
+              <option value="NEW">New</option>
+              <option value="ANALYZED">Analyzed</option>
+              <option value="RECOMMENDATION_READY">Fix ready</option>
+              <option value="RESOLVED">Resolved</option>
+              <option value="POSTMORTEM_COMPLETE">Post-mortem complete</option>
             </select>
-
             <select
-              aria-label="Sort order"
+              aria-label="Sort incidents"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as 'detected_at' | 'severity')}
-              className="bg-white border border-zinc-200 rounded-lg px-2.5 py-1.5 text-xs text-zinc-700 focus:outline-none focus:border-emerald-500"
+              className="h-8 px-2.5 rounded-md border border-[#E5E5E0] bg-white text-xs text-[#141413]"
             >
-              <option value="detected_at">Sort: Detection Time</option>
-              <option value="severity">Sort: Severity Rank</option>
+              <option value="detected_at">Newest</option>
+              <option value="severity">Severity</option>
             </select>
           </div>
         </div>
 
-        {/* Type Filter Chips */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-zinc-100 text-xs">
-          <span className="text-zinc-500 text-[11px] mr-1">Type Filters:</span>
-          {['ALL', 'SSH', 'PowerShell', 'Outbound', 'Authentication', 'Privilege'].map((t) => {
-            const label = t === 'ALL' ? 'All' : t;
-            const active = typeFilter === t;
-            return (
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E5E5E0]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {TYPE_CHIPS.map((chip) => (
               <button
-                key={t}
-                type="button"
-                onClick={() => setTypeFilter(t)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
-                  active
-                    ? 'bg-zinc-900 text-white'
-                    : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200/80 hover:text-zinc-900'
+                key={chip}
+                onClick={() => setTypeFilter(chip)}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                  typeFilter === chip
+                    ? 'bg-[#141413] text-white'
+                    : 'bg-[#EFEFEA] text-[#666662] hover:text-[#141413]'
                 }`}
               >
-                {label}
+                {chip}
               </button>
-            );
-          })}
-          <span className="ml-auto text-[11px] text-zinc-500 tabular-nums">
+            ))}
+          </div>
+          <span className="font-mono text-xs text-[#666662] tabular-nums">
             Showing {filteredIncidents.length} of {incidents.length} cases
           </span>
         </div>
       </div>
 
-      {/* Compact Filter-Reactive Analytics Strip */}
-      {!loading && !error && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          {/* Severity Breakdown */}
-          <div className="bg-white border border-zinc-200 rounded-xl p-3.5 space-y-2 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-semibold text-zinc-800">Filtered Severity Mix</span>
-              <span className="text-zinc-500 tabular-nums">{queueStats.total} cases</span>
-            </div>
-            <div className="h-2 w-full rounded-full bg-zinc-100 overflow-hidden flex">
-              {queueStats.total > 0 && (
-                <>
-                  {queueStats.crit > 0 && (
-                    <div
-                      className="bg-red-600 h-full"
-                      style={{ width: `${(queueStats.crit / queueStats.total) * 100}%` }}
-                    />
-                  )}
-                  {queueStats.high > 0 && (
-                    <div
-                      className="bg-amber-500 h-full"
-                      style={{ width: `${(queueStats.high / queueStats.total) * 100}%` }}
-                    />
-                  )}
-                  {queueStats.med > 0 && (
-                    <div
-                      className="bg-blue-500 h-full"
-                      style={{ width: `${(queueStats.med / queueStats.total) * 100}%` }}
-                    />
-                  )}
-                  {queueStats.low > 0 && (
-                    <div
-                      className="bg-zinc-400 h-full"
-                      style={{ width: `${(queueStats.low / queueStats.total) * 100}%` }}
-                    />
-                  )}
-                </>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-3 text-[11px] text-zinc-600 tabular-nums">
-              <span>{queueStats.crit} Crit</span>
-              <span>{queueStats.high} High</span>
-              <span>{queueStats.med} Med</span>
-              <span>{queueStats.low} Low</span>
-            </div>
-          </div>
-
-          {/* Top Categories */}
-          <div className="bg-white border border-zinc-200 rounded-xl p-3.5 space-y-2 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-semibold text-zinc-800">Top Incident Categories</span>
-              <span className="text-zinc-500">Active filter</span>
-            </div>
-            {queueStats.topCategories.length > 0 ? (
-              <div className="space-y-1.5">
-                {queueStats.topCategories.map(([cat, count]) => (
-                  <div key={cat} className="flex items-center gap-2 text-[11px]">
-                    <span className="font-mono text-zinc-700 truncate w-28">{cat}</span>
-                    <div className="flex-1 h-1.5 rounded-full bg-zinc-100 overflow-hidden">
-                      <div
-                        className="h-full bg-zinc-800 rounded-full"
-                        style={{ width: `${queueStats.total ? (count / queueStats.total) * 100 : 0}%` }}
-                      />
-                    </div>
-                    <span className="font-mono text-zinc-600 tabular-nums w-5 text-right">{count}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-[11px] text-zinc-400">No categories in current filter.</div>
-            )}
-          </div>
-
-          {/* Investigation Status */}
-          <div className="bg-white border border-zinc-200 rounded-xl p-3.5 space-y-2 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-semibold text-zinc-800">Investigation Status</span>
-              <span className="text-violet-700 font-medium tabular-nums">
-                {queueStats.withRecall} with recall
-              </span>
-            </div>
-            <div className="h-2 w-full rounded-full bg-zinc-100 overflow-hidden flex">
-              {queueStats.total > 0 && (
-                <>
-                  {queueStats.fresh > 0 && (
-                    <div
-                      className="bg-blue-500 h-full"
-                      style={{ width: `${(queueStats.fresh / queueStats.total) * 100}%` }}
-                    />
-                  )}
-                  {queueStats.inTriage > 0 && (
-                    <div
-                      className="bg-amber-500 h-full"
-                      style={{ width: `${(queueStats.inTriage / queueStats.total) * 100}%` }}
-                    />
-                  )}
-                  {queueStats.resolved > 0 && (
-                    <div
-                      className="bg-emerald-500 h-full"
-                      style={{ width: `${(queueStats.resolved / queueStats.total) * 100}%` }}
-                    />
-                  )}
-                </>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-3 text-[11px] text-zinc-600 tabular-nums">
-              <span>{queueStats.fresh} New</span>
-              <span>{queueStats.inTriage} In Triage</span>
-              <span className="text-emerald-700 font-medium">{queueStats.resolved} Resolved</span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Incidents Queue Table */}
-      <div className="bg-white border border-zinc-200 rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+      {/* High-Density Scannable Table */}
+      <div className="bg-white border border-[#E5E5E0] rounded-lg overflow-hidden">
         {loading ? (
-          <LoadingState message="Loading incident telemetry queue..." />
-        ) : error ? (
-          <div className="p-6">
-            <ErrorState message={error} onRetry={loadData} />
+          <div className="p-6 space-y-3">
+            <div className="h-8 bg-[#EFEFEA] rounded animate-pulse" />
+            <div className="h-8 bg-[#EFEFEA] rounded animate-pulse" />
           </div>
         ) : filteredIncidents.length === 0 ? (
-          <EmptyState
-            title="No Incidents Match Selected Filters"
-            description="Try relaxing your search terms or clearing active severity and status filters."
-            icon={<AlertTriangle className="w-5 h-5 text-zinc-400" />}
-          />
+          <div className="p-8 text-center text-xs text-[#666662]">No matching incidents found.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-zinc-200 bg-zinc-50/70 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-                  <th className="py-2.5 px-4">ID &amp; Classification</th>
-                  <th className="py-2.5 px-4">Severity</th>
-                  <th className="py-2.5 px-4">Status</th>
-                  <th className="py-2.5 px-4">Affected Asset / IP</th>
-                  <th className="py-2.5 px-4">Hindsight Recall</th>
-                  <th className="py-2.5 px-4 text-right">Detected</th>
+                <tr className="border-b border-[#E5E5E0] bg-[#F7F7F5] text-[#666662] font-medium">
+                  <th className="py-2.5 px-5">Incident</th>
+                  <th className="py-2.5 px-5">Severity</th>
+                  <th className="py-2.5 px-5">Status</th>
+                  <th className="py-2.5 px-5">Asset</th>
+                  <th className="py-2.5 px-5">Hindsight Recall</th>
+                  <th className="py-2.5 px-5 text-right">Detected</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-100">
+              <tbody className="divide-y divide-[#E5E5E0]">
                 {filteredIncidents.map((inc) => {
-                  const recalledCount = inc.recommendation?.recalled_experiences?.length || 0;
-                  const topSimilarity = inc.recommendation?.recalled_experiences?.[0]?.similarity_score;
-                  const isRetained = inc.status === 'POSTMORTEM_COMPLETE' || inc.status === 'RESOLVED';
-
+                  const matchCount = inc.recommendation?.recalled_experiences?.length || 0;
+                  const isRetained = inc.status === 'POSTMORTEM_COMPLETE';
                   return (
-                    <tr
-                      key={inc.id}
-                      onClick={() => navigate(`/incidents/${inc.id}`)}
-                      className="hover:bg-zinc-50/80 transition-colors cursor-pointer"
-                    >
-                      <td className="py-3 px-4 max-w-md">
-                        <div className="flex items-center gap-1.5">
-                          <Link
-                            to={`/incidents/${inc.id}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="font-mono text-[11px] font-medium text-zinc-700 hover:text-zinc-900 hover:underline"
-                          >
+                    <tr key={inc.id} className="hover:bg-[#F7F7F5]/60">
+                      <td className="py-3 px-5">
+                        <div className="flex items-center gap-2">
+                          <Link to={`/incidents/${inc.id}`} className="font-mono font-medium text-[#141413] hover:underline">
                             {inc.id}
                           </Link>
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200">
+                          <span className="px-1.5 py-0.5 rounded bg-[#EFEFEA] text-[#666662] text-[11px]">
                             {inc.incident_type}
                           </span>
                         </div>
-                        <div className="font-semibold text-zinc-900 mt-1 truncate">{inc.title}</div>
-                        <div className="text-[11px] text-zinc-500 truncate mt-0.5">{inc.description}</div>
+                        <div className="font-medium text-[#141413] mt-0.5">{inc.title}</div>
                       </td>
-
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <SeverityIndicator severity={inc.severity} />
-                      </td>
-
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <StatusIndicator status={inc.status} />
-                      </td>
-
-                      <td className="py-3 px-4 font-mono text-[11px] whitespace-nowrap">
-                        <div className="font-medium text-zinc-800">{inc.target || 'N/A'}</div>
-                        <div className="text-[11px] text-zinc-500">{inc.source || 'N/A'}</div>
-                      </td>
-
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        {recalledCount > 0 ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-violet-700 font-medium bg-violet-50 border border-violet-200 px-2 py-0.5 rounded-md">
-                            <Brain className="w-3 h-3 text-violet-600" />
-                            <span>
-                              {recalledCount} {recalledCount === 1 ? 'Match' : 'Matches'}
-                              {typeof topSimilarity === 'number' ? ` · ${Math.round(topSimilarity * 100)}%` : ''}
-                            </span>
+                      <td className="py-3 px-5"><SeverityDot severity={inc.severity} /></td>
+                      <td className="py-3 px-5"><StatusDot status={inc.status} /></td>
+                      <td className="py-3 px-5 font-mono text-[#666662]">{inc.target || 'service'}</td>
+                      <td className="py-3 px-5">
+                        {isRetained ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-[#F0FDF4] text-[#16A34A]">
+                            ✓ Retained
                           </span>
-                        ) : isRetained ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 font-medium bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                            Retained
+                        ) : matchCount > 0 ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-[#F5F3FF] text-[#6D28D9]">
+                            {matchCount} Past {matchCount === 1 ? 'Match' : 'Matches'}
                           </span>
                         ) : (
-                          <span className="text-[11px] text-zinc-400">No recall</span>
+                          <span className="text-[#666662]">No recall</span>
                         )}
                       </td>
-
-                      <td className="py-3 px-4 text-right text-[11px] text-zinc-500 whitespace-nowrap tabular-nums">
-                        <div>
-                          {new Date(inc.detected_at).toLocaleDateString([], {
-                            day: '2-digit',
-                            month: 'short',
-                          })}
-                        </div>
-                        <div className="text-zinc-400">
-                          {new Date(inc.detected_at)
-                            .toLocaleTimeString([], {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })
-                            .toLowerCase()}
-                        </div>
+                      <td className="py-3 px-5 text-right font-mono text-[#666662] tabular-nums">
+                        {new Date(inc.detected_at).toLocaleDateString()}
                       </td>
                     </tr>
                   );
@@ -510,14 +250,15 @@ export const IncidentsPage: React.FC = () => {
         )}
       </div>
 
-      {/* Manual Ingestion Modal */}
       <IncidentCreateModal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
-        onSubmit={handleCreateIncident}
+        onSubmit={async (payload) => {
+          const inc = await api.createIncident(payload);
+          setIsCreateModalOpen(false);
+          navigate(`/incidents/${inc.id}`);
+        }}
       />
-    </div>
+    </motion.div>
   );
 };
-
-export default IncidentsPage;

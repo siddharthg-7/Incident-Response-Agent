@@ -8,53 +8,40 @@
 
 body {
   margin: 0;
-  background-color: #F7F8FA;
-  color: #111827;
+  background-color: #F7F7F5;
+  color: #141413;
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
-code, pre {
+code, pre, .tabular-nums {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Consistent accessible focus ring */
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid #10B981;
+  outline: 2px solid #141413;
   outline-offset: 2px;
 }
 
-/* Micro-interactions: subtle button press & reduced motion */
-button:not(:disabled):active {
-  transform: scale(0.99);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-/* Clean light scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #F7F8FA;
+  background: #F7F7F5;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #D1D5DB;
+  background: #D4D4CE;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #9CA3AF;
+  background: #A8A8A0;
 }

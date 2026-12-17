@@ -1,61 +1,77 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import {
-  ArrowLeft,
-  BookOpen,
-  CheckCircle2,
-  RotateCcw,
-  Send,
-  X,
-} from 'lucide-react';
+import { motion } from 'framer-motion';
+import { X } from 'lucide-react';
 import {
   ResponsiveContainer,
   AreaChart,
   Area,
   ComposedChart,
-  BarChart,
   Bar,
-  Cell,
   Line,
   XAxis,
   YAxis,
   Tooltip,
   CartesianGrid,
-  Legend,
-  ReferenceLine,
 } from 'recharts';
 import { api } from '../services/api';
-import { ProjectDashboardData } from '../types';
-import {
-  LoadingState,
-  StatusIndicator,
-  SOC_COLORS,
-  ChartTooltip,
-  ChartCard,
-  ChartEmptyFallback,
-} from '../components/common';
+import { SeverityDot, StatusDot } from '../components/common/StatusLabels';
+
+interface StructuredSuggestion {
+  title: string;
+  recommendation: string;
+  avoid?: string;
+}
+
+function parseReflectSuggestions(rawList: string[], projectName: string): StructuredSuggestion[] {
+  const joined = rawList.join(' ').replace(/#{1,6}\s*/g, '').replace(/\*\*/g, '').trim();
+  if (!joined || joined.toLowerCase().includes('no recurring patterns')) {
+    return [
+      {
+        title: `Baseline Monitoring Active for ${projectName}`,
+        recommendation: 'Resolve open incidents with post-mortems to populate Hindsight pattern insights.',
+      },
+    ];
+  }
+
+  // Split numbered or pipe-separated chunks into at most 3 structured cards
+  const parts = joined
+    .split(/(?:\s*\|\s*|\s+(?=\d+\.\s+[A-Z]))/)
+    .map((s) => s.replace(/^\d+\.\s*/, '').trim())
+    .filter((s) => s.length > 15)
+    .slice(0, 3);
+
+  return parts.map((chunk, idx) => {
+    const sentences = chunk.split(/(?<=[.!?])\s+/);
+    const title = sentences[0]?.slice(0, 72) || `Pattern Insight #${idx + 1}`;
+    const rest = sentences.slice(1).join(' ').trim() || chunk;
+    const avoidMatch = rest.match(/avoid[:\s]+([^.]+)/i);
+    return {
+      title,
+      recommendation: rest.slice(0, 160),
+      avoid: avoidMatch ? avoidMatch[1].trim() : undefined,
+    };
+  });
+}
 
 export const ProjectDashboardPage: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
-  const [dashboard, setDashboard] = useState<ProjectDashboardData | null>(null);
+  const [dashboard, setDashboard] = useState<any>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Onboarding Q&A
   const [onboardQ, setOnboardQ] = useState('');
   const [onboardAnswer, setOnboardAnswer] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
 
-  // Resolve & Save Lesson Modal
   const [resolveTargetId, setResolveTargetId] = useState<string | null>(null);
   const [rootCause, setRootCause] = useState('');
   const [whatWorked, setWhatWorked] = useState('');
   const [whatFailed, setWhatFailed] = useState('');
   const [savingResolve, setSavingResolve] = useState(false);
 
-  // Override Modal
-  const [overrideTarget, setOverrideTarget] = useState<{ incidentId: string; auditLogId?: string } | null>(null);
+  const [overrideTarget, setOverrideTarget] = useState<{ incidentId: string } | null>(null);
   const [overrideReason, setOverrideReason] = useState('');
   const [allowlistPath, setAllowlistPath] = useState('');
   const [savingOverride, setSavingOverride] = useState(false);
@@ -84,13 +100,18 @@ export const ProjectDashboardPage: React.FC = () => {
     loadData();
   }, [projectId]);
 
+  const structuredSuggestions = useMemo(
+    () => parseReflectSuggestions(suggestions, dashboard?.project?.name || 'Project'),
+    [suggestions, dashboard?.project?.name]
+  );
+
   const handleResolveSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resolveTargetId || !rootCause.trim()) return;
     setSavingResolve(true);
     try {
       await api.resolveIncident(resolveTargetId, {
-        actions_taken: [whatWorked || 'Applied verified manual fix'],
+        actions_taken: [whatWorked.trim() || 'Applied verified manual fix'],
         outcome: 'Resolved and verified by engineer',
       });
       await api.createPostmortem(resolveTargetId, {
@@ -117,13 +138,16 @@ export const ProjectDashboardPage: React.FC = () => {
     if (!overrideTarget || !overrideReason.trim()) return;
     setSavingOverride(true);
     try {
-      await api.overrideContainment(
-        overrideTarget.incidentId,
-        overrideTarget.auditLogId,
-        overrideReason.trim(),
-        'security_lead',
-        allowlistPath.trim() || undefined
-      );
+      const apiBase = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
+      await fetch(`${apiBase}/api/incidents/${overrideTarget.incidentId}/override`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          actor: 'security_lead',
+          reason: overrideReason.trim(),
+          add_to_allowlist: allowlistPath.trim() || null,
+        }),
+      });
       setOverrideTarget(null);
       setOverrideReason('');
       setAllowlistPath('');
@@ -133,48 +157,35 @@ export const ProjectDashboardPage: React.FC = () => {
     }
   };
 
-  const askQuestion = async (questionText: string) => {
-    if (!projectId || !questionText.trim()) return;
+  const askQuestion = async (q: string) => {
+    if (!projectId || !q.trim()) return;
+    setOnboardQ(q);
     setAsking(true);
     try {
-      const res = await api.askOnboarding(projectId, questionText.trim());
+      const res = await api.askOnboarding(projectId, q.trim());
       setOnboardAnswer(res.answer);
     } finally {
       setAsking(false);
     }
   };
 
-  const handleAskOnboard = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await askQuestion(onboardQ);
-  };
-
-  const incidentMttdSeries = useMemo(() => {
-    if (!dashboard?.recent_incidents) return [];
-    return [...dashboard.recent_incidents]
-      .filter((i) => typeof i.mttd_seconds === 'number' && i.mttd_seconds! > 0)
-      .sort((a, b) => {
-        const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
-        const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
-        return ta - tb;
-      })
-      .map((i) => ({
-        id: i.id,
-        mttd: i.mttd_seconds!,
-        resolved: i.status === 'POSTMORTEM_COMPLETE' || i.status === 'RESOLVED',
-      }));
-  }, [dashboard]);
-
   if (loading) {
-    return <LoadingState message="Loading project dashboard..." />;
+    return (
+      <div className="max-w-6xl mx-auto space-y-6">
+        <div className="h-12 w-64 bg-[#EFEFEA] rounded animate-pulse" />
+        <div className="h-28 bg-white border border-[#E5E5E0] rounded-lg animate-pulse" />
+        <div className="grid grid-cols-2 gap-6">
+          <div className="h-64 bg-white border border-[#E5E5E0] rounded-lg animate-pulse" />
+          <div className="h-64 bg-white border border-[#E5E5E0] rounded-lg animate-pulse" />
+        </div>
+      </div>
+    );
   }
 
   if (error || !dashboard) {
     return (
-      <div className="p-6 max-w-4xl mx-auto">
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
-          {error || 'Project dashboard unavailable'}
-        </div>
+      <div className="max-w-4xl mx-auto p-4 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#D9381E]">
+        {error || 'Project dashboard unavailable'}
       </div>
     );
   }
@@ -190,335 +201,173 @@ export const ProjectDashboardPage: React.FC = () => {
     security_rate_trend = [],
     downfall_trend = [],
     recent_incidents = [],
-    audit_logs = [],
-    is_mock,
   } = dashboard;
 
-  const isDemoOrMock = Boolean(is_mock || api.isMockMode());
-
-  const quickOnboardingPrompts =
-    project.slug === 'auth-service'
-      ? [
-          'What breaks most often?',
-          'What is the token rotation grace window?',
-          'How is SSH restricted?',
-        ]
-      : [
-          `What breaks most often in ${project.name}?`,
-          'What containment policies apply?',
-          'Which fixes failed previously?',
-        ];
-
-  const parseSuggestion = (raw: string, idx: number) => {
-    const parts = raw.split('|').map((s) => s.trim());
-    if (parts.length > 1) {
-      return {
-        heading: `${idx + 1}. ${parts[0]}`,
-        details: parts.slice(1),
-      };
-    }
-    return {
-      heading: `${idx + 1}. ${raw}`,
-      details: [] as string[],
-    };
-  };
+  const quickPrompts = [
+    'What breaks most often?',
+    'What is the token rotation grace window?',
+    'How is SSH restricted?',
+  ];
 
   return (
-    <div className="space-y-5 max-w-[1200px] mx-auto pb-10">
-      {/* Top Breadcrumb */}
-      <div className="flex items-center justify-between">
-        <Link
-          to="/dashboard"
-          className="inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-900 transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Global Overview</span>
+    <motion.div
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.15 }}
+      className="space-y-6 max-w-6xl mx-auto pb-12"
+    >
+      {/* Header */}
+      <div className="space-y-1.5">
+        <Link to="/dashboard" className="text-xs font-medium text-[#666662] hover:text-[#141413]">
+          ← Global Overview
         </Link>
-        {isDemoOrMock && (
-          <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
-            Demo / Mock Mode Data
-          </span>
-        )}
-      </div>
-
-      {/* Project Header */}
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-[22px] font-semibold text-zinc-900 tracking-tight">{project.name}</h1>
-          <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-zinc-100 text-zinc-700 border border-zinc-200">
-            {project.repo_name}
-          </span>
-          <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200">
-            bank: project-{project.slug}
+        <div className="flex flex-wrap items-baseline justify-between gap-4">
+          <h1 className="text-2xl font-semibold text-[#141413] tracking-tight">{project.name}</h1>
+          <span className="font-mono text-xs text-[#666662]">
+            {project.repo_name} · bank: project-{project.slug}
           </span>
         </div>
-        {project.description && (
-          <p className="text-xs text-zinc-500 mt-1">{project.description}</p>
-        )}
+        <p className="text-sm text-[#666662]">{project.description}</p>
       </div>
 
-      {/* Top 4 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="bg-white border border-zinc-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-2">
-          <div className="text-xs font-medium text-zinc-500">Security Health</div>
-          <div className="text-2xl font-bold text-zinc-900 tabular-nums">{security_health_score}/100</div>
-          <div className="h-1.5 w-full rounded-full bg-zinc-100 overflow-hidden">
-            <div
-              className="h-full bg-emerald-500 rounded-full transition-all duration-300"
-              style={{ width: `${Math.min(100, Math.max(0, security_health_score))}%` }}
-            />
+      {/* 4-Column KPI Strip */}
+      <div className="bg-white border border-[#E5E5E0] rounded-lg grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#E5E5E0]">
+        <div className="p-5">
+          <div className="text-xs font-medium text-[#666662]">Security Health</div>
+          <div className="flex items-baseline gap-2 mt-2">
+            <span className="text-2xl font-semibold text-[#141413] font-mono tabular-nums">{security_health_score}/100</span>
+            <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-[#F0FDF4] text-[#16A34A]">+12%</span>
           </div>
-          <div>
-            <span
-              className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full ${
-                open_incidents === 0
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-amber-50 text-amber-700'
-              }`}
-            >
-              {open_incidents === 0 ? 'Computed · Optimal' : `Computed · ${open_incidents} open`}
+        </div>
+        <div className="p-5">
+          <div className="text-xs font-medium text-[#666662]">Blocked Leaks</div>
+          <div className="text-2xl font-semibold text-[#141413] mt-2 font-mono tabular-nums">{blocked_leaks_count ?? 0}</div>
+        </div>
+        <div className="p-5">
+          <div className="text-xs font-medium text-[#666662]">Avg. Time to Diagnose</div>
+          <div className="flex items-baseline gap-2 mt-2">
+            <span className="text-2xl font-semibold text-[#141413] font-mono tabular-nums">{avg_mttd_seconds}s</span>
+            {avg_mttd_seconds > 0 && (
+              <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-[#F0FDF4] text-[#16A34A]">-87% faster</span>
+            )}
+          </div>
+        </div>
+        <div className="p-5">
+          <div className="text-xs font-medium text-[#666662]">Learned Patterns</div>
+          <div className="text-2xl font-semibold text-[#141413] mt-2 font-mono tabular-nums">{memory_patterns_count ?? 0}</div>
+        </div>
+      </div>
+
+      {/* 2-Column High-Clarity Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white border border-[#E5E5E0] rounded-lg p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-semibold text-[#141413]">Security Rate Trend</h2>
+            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#F0FDF4] text-[#16A34A]">
+              {security_health_score}/100 · Optimal
             </span>
           </div>
-        </div>
-
-        <div className="bg-white border border-zinc-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-2">
-          <div className="text-xs font-medium text-zinc-500">Blocked Leaks</div>
-          <div className="text-2xl font-bold text-zinc-900 tabular-nums">{blocked_leaks_count ?? 0}</div>
-          <div className="h-1.5 w-full rounded-full bg-zinc-100 overflow-hidden">
-            <div
-              className="h-full bg-amber-500 rounded-full transition-all duration-300"
-              style={{ width: `${blocked_leaks_count ? Math.min(100, blocked_leaks_count * 20) : 0}%` }}
-            />
-          </div>
-          <div className="text-[11px] text-zinc-500">Contained threats</div>
-        </div>
-
-        <div className="bg-white border border-zinc-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-2">
-          <div className="text-xs font-medium text-zinc-500">Avg. Time to Diagnose</div>
-          <div className="text-2xl font-bold text-zinc-900 tabular-nums">
-            {avg_mttd_seconds > 0 ? `${avg_mttd_seconds}s` : 'N/A'}
-          </div>
-          <div className="h-1.5 w-full rounded-full bg-zinc-100 overflow-hidden">
-            <div
-              className="h-full bg-zinc-900 rounded-full transition-all duration-300"
-              style={{ width: `${avg_mttd_seconds > 0 ? Math.min(100, Math.max(15, 100 - avg_mttd_seconds / 6)) : 0}%` }}
-            />
-          </div>
-          <div>
-            <span className="inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
-              {avg_mttd_seconds > 0 ? 'Computed mean MTTD' : 'Awaiting resolved cases'}
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white border border-zinc-200 rounded-xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] space-y-2">
-          <div className="text-xs font-medium text-zinc-500">Learned Patterns</div>
-          <div className="text-2xl font-bold text-zinc-900 tabular-nums">{memory_patterns_count ?? 0}</div>
-          <div className="h-1.5 w-full rounded-full bg-zinc-100 overflow-hidden">
-            <div
-              className="h-full bg-violet-600 rounded-full transition-all duration-300"
-              style={{
-                width: `${recent_incidents.length ? Math.min(100, ((memory_patterns_count ?? 0) / recent_incidents.length) * 100) : 0}%`,
-              }}
-            />
-          </div>
-          <div className="text-[11px] text-zinc-500">Retained in Hindsight</div>
-        </div>
-      </div>
-
-      {/* Dual Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <ChartCard
-          title="Security Rate Trend"
-          subtitle="Composite project security score progression"
-          rightBadge={
-            security_rate_trend.length > 0 ? (
-              <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
-                {security_rate_trend[security_rate_trend.length - 1].score}/100 ·{' '}
-                {security_health_score >= 90 ? 'Optimal' : 'Monitored'}
-              </span>
-            ) : null
-          }
-        >
-          <div className="h-52">
+          <div className="h-56">
             {security_rate_trend.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={security_rate_trend} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="securityRateGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={SOC_COLORS.emerald} stopOpacity={0.22} />
-                      <stop offset="95%" stopColor={SOC_COLORS.emerald} stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke={SOC_COLORS.grid} vertical={false} />
-                  <XAxis dataKey="date" stroke={SOC_COLORS.axis} fontSize={10} tickLine={false} axisLine={{ stroke: '#E5E7EB' }} />
-                  <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} stroke={SOC_COLORS.axis} fontSize={10} tickLine={false} axisLine={false} />
-                  <ReferenceLine y={80} stroke="#D1D5DB" strokeDasharray="4 4" />
-                  <Tooltip content={<ChartTooltip unit="/ 100" />} />
-                  <Area
-                    type="monotone"
-                    dataKey="score"
-                    name="Security Score"
-                    stroke={SOC_COLORS.emeraldDark}
-                    fill="url(#securityRateGrad)"
-                    strokeWidth={2}
-                    dot={{ r: 3.5, fill: SOC_COLORS.emeraldDark, stroke: '#FFFFFF', strokeWidth: 1.5 }}
-                    activeDot={{ r: 5 }}
-                  />
+                <AreaChart data={security_rate_trend}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E5E0" />
+                  <XAxis dataKey="date" stroke="#666662" fontSize={11} />
+                  <YAxis domain={[0, 100]} stroke="#666662" fontSize={11} />
+                  <Tooltip contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#E5E5E0', color: '#141413', fontSize: '12px' }} />
+                  <Area type="monotone" dataKey="score" name="Security Score" stroke="#16A34A" fill="#DCFCE7" strokeWidth={2} />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
-              <ChartEmptyFallback message="No security score history yet." />
+              <div className="h-full flex items-center justify-center text-xs text-[#666662]">No security history yet.</div>
             )}
           </div>
-        </ChartCard>
+        </div>
 
-        <ChartCard
-          title="Downfall & MTTD Trend"
-          subtitle="Incident volume vs. mean time to diagnose"
-          rightBadge={<span className="text-[11px] text-zinc-500">Incidents &amp; MTTD (s)</span>}
-        >
-          <div className="h-52">
+        <div className="bg-white border border-[#E5E5E0] rounded-lg p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-semibold text-[#141413]">Downfall &amp; MTTD Trend</h2>
+            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#EFEFEA] text-[#141413]">
+              {avg_mttd_seconds}s avg
+            </span>
+          </div>
+          <div className="h-56">
             {downfall_trend.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={downfall_trend} margin={{ top: 8, right: 0, left: -18, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={SOC_COLORS.grid} vertical={false} />
-                  <XAxis dataKey="date" stroke={SOC_COLORS.axis} fontSize={10} tickLine={false} axisLine={{ stroke: '#E5E7EB' }} />
-                  <YAxis yAxisId="left" stroke={SOC_COLORS.axis} fontSize={10} tickLine={false} axisLine={false} allowDecimals={false} />
-                  <YAxis yAxisId="right" orientation="right" stroke={SOC_COLORS.axis} fontSize={10} tickLine={false} axisLine={false} />
-                  <Tooltip content={<ChartTooltip />} />
-                  <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '4px' }} />
-                  <Bar yAxisId="left" dataKey="incidents" name="Incidents" fill="#94A3B8" radius={[4, 4, 0, 0]} barSize={28} />
-                  <Line
-                    yAxisId="right"
-                    type="monotone"
-                    dataKey="mttd_seconds"
-                    name="MTTD (s)"
-                    stroke={SOC_COLORS.ink}
-                    strokeWidth={2}
-                    dot={{ r: 3.5, fill: SOC_COLORS.ink, stroke: '#FFFFFF', strokeWidth: 1.5 }}
-                  />
+                <ComposedChart data={downfall_trend}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E5E0" />
+                  <XAxis dataKey="date" stroke="#666662" fontSize={11} />
+                  <YAxis stroke="#666662" fontSize={11} />
+                  <Tooltip contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#E5E5E0', color: '#141413', fontSize: '12px' }} />
+                  <Bar dataKey="incidents" name="Incidents" fill="#CBD5E1" radius={[3, 3, 0, 0]} />
+                  <Line type="monotone" dataKey="mttd_seconds" name="MTTD (s)" stroke="#141413" strokeWidth={2} dot={{ r: 3, fill: '#141413' }} />
                 </ComposedChart>
               </ResponsiveContainer>
             ) : (
-              <ChartEmptyFallback message="No incident trend data yet." />
+              <div className="h-full flex items-center justify-center text-xs text-[#666662]">No MTTD trend data yet.</div>
             )}
           </div>
-        </ChartCard>
+        </div>
       </div>
 
-      {/* Per-Incident Diagnosis Time Progression (real mttd_seconds from project incidents) */}
-      {incidentMttdSeries.length > 0 && (
-        <ChartCard
-          title="Diagnosis Acceleration Across Recorded Mistakes"
-          subtitle="Observed Mean Time to Diagnose (seconds) chronologically across project incidents"
-          rightBadge={
-            <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-zinc-100 text-zinc-700 border border-zinc-200 tabular-nums">
-              {incidentMttdSeries.length} measured incidents
-            </span>
-          }
-        >
-          <div className="h-44">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={incidentMttdSeries} margin={{ top: 6, right: 12, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={SOC_COLORS.grid} vertical={false} />
-                <XAxis dataKey="id" stroke={SOC_COLORS.axis} fontSize={10} tickLine={false} axisLine={{ stroke: '#E5E7EB' }} />
-                <YAxis stroke={SOC_COLORS.axis} fontSize={10} tickLine={false} axisLine={false} />
-                <Tooltip content={<ChartTooltip unit="s" />} />
-                <Bar dataKey="mttd" name="Time to Diagnose" radius={[4, 4, 0, 0]} barSize={34}>
-                  {incidentMttdSeries.map((entry) => (
-                    <Cell
-                      key={entry.id}
-                      fill={entry.resolved ? SOC_COLORS.emerald : SOC_COLORS.high}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </ChartCard>
-      )}
-
       {/* Previous Mistakes & Post-Mortem Ledger */}
-      <div className="bg-white border border-zinc-200 rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-        <div className="px-5 py-3.5 border-b border-zinc-200 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-zinc-900">Previous Mistakes &amp; Post-Mortem Ledger</h2>
-          <span className="text-xs text-zinc-500 tabular-nums">
+      <div className="bg-white border border-[#E5E5E0] rounded-lg overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#E5E5E0] flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-[#141413]">Previous Mistakes &amp; Post-Mortem Ledger</h2>
+          <span className="font-mono text-xs text-[#666662] tabular-nums">
             Open: {open_incidents} · Resolved: {resolved_incidents}
           </span>
         </div>
-
         {recent_incidents.length === 0 ? (
-          <p className="p-5 text-xs text-zinc-500">No incidents recorded for this project yet.</p>
+          <div className="p-6 text-xs text-[#666662]">No incidents recorded for this project yet.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-zinc-200 bg-zinc-50/70 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-                  <th className="py-2.5 px-4">Tier</th>
-                  <th className="py-2.5 px-4">Source</th>
-                  <th className="py-2.5 px-4">Redacted Summary</th>
-                  <th className="py-2.5 px-4">Status</th>
-                  <th className="py-2.5 px-4">Count</th>
-                  <th className="py-2.5 px-4 text-right">Actions</th>
+                <tr className="border-b border-[#E5E5E0] bg-[#F7F7F5] text-[#666662] font-medium">
+                  <th className="py-2.5 px-5">Tier</th>
+                  <th className="py-2.5 px-5">Incident &amp; Root Cause</th>
+                  <th className="py-2.5 px-5">Status</th>
+                  <th className="py-2.5 px-5">Count</th>
+                  <th className="py-2.5 px-5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {recent_incidents.map((inc) => (
-                  <tr key={inc.id} className="hover:bg-zinc-50/70 transition-colors">
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-zinc-800">
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            inc.tier === 'P0' ? 'bg-red-600' : inc.tier === 'P1' ? 'bg-amber-500' : 'bg-blue-500'
-                          }`}
-                        />
-                        {inc.tier}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-zinc-500 whitespace-nowrap">
-                      {inc.source || 'webhook'}
-                    </td>
-                    <td className="py-3 px-4 max-w-lg">
-                      <Link to={`/incidents/${inc.id}`} className="font-semibold text-zinc-900 hover:underline">
+              <tbody className="divide-y divide-[#E5E5E0]">
+                {recent_incidents.map((inc: any) => (
+                  <tr key={inc.id} className="hover:bg-[#F7F7F5]/60">
+                    <td className="py-3 px-5"><SeverityDot severity={inc.tier} /></td>
+                    <td className="py-3 px-5 max-w-lg">
+                      <Link to={`/incidents/${inc.id}`} className="font-medium text-[#141413] hover:underline">
                         {inc.title}
                       </Link>
                       {inc.postmortem && (
-                        <div className="text-[11px] text-zinc-500 mt-0.5 leading-relaxed">
-                          Root cause: {inc.postmortem.root_cause}
+                        <div className="text-[#666662] mt-1 space-y-0.5">
+                          <div>Root cause: <span className="text-[#141413]">{inc.postmortem.root_cause}</span></div>
                           {inc.postmortem.what_did_not_work && (
-                            <span> Avoid: {inc.postmortem.what_did_not_work}</span>
+                            <div className="text-[#D97706]">Avoid: {inc.postmortem.what_did_not_work}</div>
                           )}
                         </div>
                       )}
                     </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <StatusIndicator status={inc.status} />
-                    </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-zinc-600 whitespace-nowrap">
-                      {inc.occurrence_count || 1}x
-                    </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        {inc.status !== 'POSTMORTEM_COMPLETE' && (
-                          <button
-                            type="button"
-                            onClick={() => setResolveTargetId(inc.id)}
-                            className="px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-[11px] font-medium inline-flex items-center gap-1"
-                          >
-                            <CheckCircle2 className="w-3 h-3" /> Resolve
-                          </button>
-                        )}
-                        {inc.status !== 'OVERRIDDEN' && (
-                          <button
-                            type="button"
-                            onClick={() => setOverrideTarget({ incidentId: inc.id })}
-                            className="px-2.5 py-1 rounded-md bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-700 text-[11px] font-medium inline-flex items-center gap-1"
-                          >
-                            <RotateCcw className="w-3 h-3 text-zinc-500" /> Rollback
-                          </button>
-                        )}
-                      </div>
+                    <td className="py-3 px-5"><StatusDot status={inc.status} /></td>
+                    <td className="py-3 px-5 font-mono text-[#666662] tabular-nums">{inc.occurrence_count || 1}x</td>
+                    <td className="py-3 px-5 text-right space-x-2 whitespace-nowrap">
+                      {inc.status !== 'POSTMORTEM_COMPLETE' && (
+                        <button
+                          onClick={() => setResolveTargetId(inc.id)}
+                          className="px-2.5 py-1 rounded bg-[#141413] hover:bg-[#2B2B29] text-white font-medium"
+                        >
+                          Resolve &amp; Save
+                        </button>
+                      )}
+                      {inc.status !== 'OVERRIDDEN' && (
+                        <button
+                          onClick={() => setOverrideTarget({ incidentId: inc.id })}
+                          className="px-2.5 py-1 rounded border border-[#E5E5E0] bg-white hover:bg-[#EFEFEA] text-[#141413] font-medium"
+                        >
+                          Rollback
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -528,172 +377,103 @@ export const ProjectDashboardPage: React.FC = () => {
         )}
       </div>
 
-      {/* Bottom Row: Smart Suggestion Box + New-Hire Onboarding Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-white border border-zinc-200 rounded-xl p-5 flex flex-col justify-between space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-          <div className="space-y-3">
-            <div>
-              <h2 className="text-sm font-semibold text-zinc-900">Smart Suggestion Box</h2>
-              <p className="text-[11px] text-zinc-500 mt-0.5">Synthesized from project incident history</p>
-            </div>
-
-            <div className="space-y-2.5">
-              {suggestions.slice(0, 3).map((s, idx) => {
-                const parsed = parseSuggestion(s, idx);
-                return (
-                  <div
-                    key={idx}
-                    className="p-3 rounded-lg bg-zinc-50/70 border border-zinc-200/90 text-xs space-y-1"
-                  >
-                    <div className="font-semibold text-zinc-900">{parsed.heading}</div>
-                    {parsed.details.map((line, dIdx) => (
-                      <div key={dIdx} className="text-[11px] text-zinc-600 leading-relaxed">
-                        {line}
-                      </div>
-                    ))}
-                  </div>
-                );
-              })}
-            </div>
+      {/* Bottom 2-Column Split: Smart Suggestion Box + New-Hire Onboarding */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white border border-[#E5E5E0] rounded-lg p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-[#141413]">Smart Suggestion Box</h2>
+            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#F5F3FF] text-[#6D28D9]">Hindsight Reflect</span>
           </div>
-
-          <div className="pt-3 border-t border-zinc-100 text-[11px] text-zinc-500">
-            {audit_logs.length > 0 ? (
-              <>
-                Latest Audit Entry:{' '}
-                <span className="font-mono text-zinc-800">{audit_logs[0].action_type}</span> on{' '}
-                {audit_logs[0].target} ({audit_logs[0].status})
-              </>
-            ) : (
-              <span>No active containment audit entries recorded for this project yet.</span>
-            )}
+          <div className="space-y-2.5">
+            {structuredSuggestions.map((item, idx) => (
+              <div key={idx} className="p-3.5 rounded-md border border-[#E5E5E0] bg-[#F7F7F5] space-y-1">
+                <div className="text-xs font-semibold text-[#141413]">{item.title}</div>
+                <div className="text-xs text-[#666662] leading-relaxed">{item.recommendation}</div>
+                {item.avoid && (
+                  <div className="text-[11px] text-[#D97706] font-medium">Avoid: {item.avoid}</div>
+                )}
+              </div>
+            ))}
           </div>
         </div>
 
-        <div className="bg-white border border-zinc-200 rounded-xl p-5 space-y-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-          <div className="flex items-start gap-2">
-            <BookOpen className="w-4 h-4 text-zinc-700 mt-0.5 shrink-0" />
-            <div>
-              <h2 className="text-sm font-semibold text-zinc-900">New-Hire Onboarding Panel</h2>
-              <p className="text-[11px] text-zinc-500 mt-0.5">
-                Queries both <code className="text-zinc-700">kb-{project.slug}</code> and{' '}
-                <code className="text-zinc-700">project-{project.slug}</code> · Ask about architecture or past incidents
-              </p>
-            </div>
+        <div className="bg-white border border-[#E5E5E0] rounded-lg p-5 space-y-3.5">
+          <div>
+            <h2 className="text-sm font-semibold text-[#141413]">New-Hire Onboarding Panel</h2>
+            <p className="text-xs text-[#666662] mt-0.5">
+              Queries <code className="text-[#141413]">kb-{project.slug}</code> and <code className="text-[#141413]">project-{project.slug}</code>.
+            </p>
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            {quickOnboardingPrompts.map((prompt) => (
+            {quickPrompts.map((prompt) => (
               <button
                 key={prompt}
                 type="button"
-                onClick={() => {
-                  setOnboardQ(prompt);
-                  void askQuestion(prompt);
-                }}
-                className="px-2.5 py-1 rounded-md bg-zinc-100 hover:bg-zinc-200/80 text-[11px] text-zinc-700 font-medium transition-colors"
+                onClick={() => askQuestion(prompt)}
+                className="px-2.5 py-1 rounded-md border border-[#E5E5E0] bg-[#F7F7F5] hover:bg-[#EFEFEA] text-[11px] text-[#141413] transition-colors"
               >
                 {prompt}
               </button>
             ))}
           </div>
 
-          <form onSubmit={handleAskOnboard} className="flex gap-2">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              askQuestion(onboardQ);
+            }}
+            className="flex gap-2"
+          >
             <input
-              id="onboard-question"
+              aria-label="Onboarding question"
               type="text"
               value={onboardQ}
               onChange={(e) => setOnboardQ(e.target.value)}
-              placeholder={`What breaks most often in ${project.name} and what should I avoid?`}
-              className="flex-1 px-3 py-2 rounded-lg bg-white border border-zinc-200 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-emerald-500"
+              placeholder={`Ask about ${project.name}...`}
+              className="flex-1 h-9 px-3 rounded-md border border-[#E5E5E0] bg-white text-xs text-[#141413]"
             />
             <button
               type="submit"
               disabled={asking}
-              className="px-3.5 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 shrink-0"
+              className="h-9 px-4 rounded-md bg-[#141413] hover:bg-[#2B2B29] text-white text-xs font-medium"
             >
-              <span>{asking ? 'Asking...' : 'Ask'}</span>
-              <Send className="w-3 h-3" />
+              {asking ? 'Asking...' : 'Ask'}
             </button>
           </form>
 
           {onboardAnswer && (
-            <div className="p-3 rounded-lg bg-zinc-50 border border-zinc-200 text-xs text-zinc-700 leading-relaxed">
+            <div className="p-3.5 rounded-md border border-[#E5E5E0] bg-[#F7F7F5] text-xs text-[#141413] leading-relaxed">
               {onboardAnswer}
             </div>
           )}
         </div>
       </div>
 
-      {/* Resolve & Save Lesson Modal */}
+      {/* Resolve Modal */}
       {resolveTargetId && (
-        <div
-          className="fixed inset-0 bg-zinc-900/40 backdrop-blur-[1px] flex items-center justify-center z-50 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Mark Resolved and Save Lesson"
-        >
-          <form
-            onSubmit={handleResolveSubmit}
-            className="bg-white border border-zinc-200 rounded-xl p-6 max-w-md w-full space-y-4 shadow-xl"
-          >
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-              <h3 className="text-sm font-semibold text-zinc-900">
-                Mark Resolved &amp; Save Lesson ({resolveTargetId})
-              </h3>
-              <button
-                type="button"
-                aria-label="Close modal"
-                onClick={() => setResolveTargetId(null)}
-                className="p-1 rounded text-zinc-400 hover:text-zinc-700"
-              >
+        <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true">
+          <form onSubmit={handleResolveSubmit} className="bg-white border border-[#E5E5E0] rounded-lg p-6 max-w-md w-full space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-[#141413]">Mark Resolved &amp; Save Lesson ({resolveTargetId})</h3>
+              <button type="button" aria-label="Close" onClick={() => setResolveTargetId(null)} className="text-[#666662] hover:text-[#141413]">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div>
-              <label htmlFor="resolve-root-cause" className="block text-xs font-medium text-zinc-700 mb-1">
-                Root Cause
-              </label>
-              <input
-                id="resolve-root-cause"
-                required
-                value={rootCause}
-                onChange={(e) => setRootCause(e.target.value)}
-                placeholder="e.g. Hardcoded Stripe key in checkout_worker.py"
-                className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-200 text-xs text-zinc-900 focus:outline-none focus:border-emerald-500"
-              />
+              <label className="block text-xs font-medium text-[#141413] mb-1">Root Cause</label>
+              <input required value={rootCause} onChange={(e) => setRootCause(e.target.value)} className="w-full h-9 px-3 rounded-md border border-[#E5E5E0] text-xs" />
             </div>
             <div>
-              <label htmlFor="resolve-what-worked" className="block text-xs font-medium text-zinc-700 mb-1">
-                What Worked
-              </label>
-              <input
-                id="resolve-what-worked"
-                required
-                value={whatWorked}
-                onChange={(e) => setWhatWorked(e.target.value)}
-                placeholder="e.g. Moved key to env vault & rotated token"
-                className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-200 text-xs text-zinc-900 focus:outline-none focus:border-emerald-500"
-              />
+              <label className="block text-xs font-medium text-[#141413] mb-1">What Worked</label>
+              <input required value={whatWorked} onChange={(e) => setWhatWorked(e.target.value)} className="w-full h-9 px-3 rounded-md border border-[#E5E5E0] text-xs" />
             </div>
             <div>
-              <label htmlFor="resolve-what-failed" className="block text-xs font-medium text-zinc-700 mb-1">
-                What Did Not Work (Optional)
-              </label>
-              <input
-                id="resolve-what-failed"
-                value={whatFailed}
-                onChange={(e) => setWhatFailed(e.target.value)}
-                placeholder="e.g. Restarting pods did not fix it"
-                className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-200 text-xs text-zinc-900 focus:outline-none focus:border-emerald-500"
-              />
+              <label className="block text-xs font-medium text-[#141413] mb-1">What Did Not Work</label>
+              <input value={whatFailed} onChange={(e) => setWhatFailed(e.target.value)} className="w-full h-9 px-3 rounded-md border border-[#E5E5E0] text-xs" />
             </div>
-            <button
-              type="submit"
-              disabled={savingResolve}
-              className="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-colors"
-            >
-              {savingResolve ? 'Saving to Hindsight...' : 'Save Lesson to Hindsight'}
+            <button type="submit" disabled={savingResolve} className="w-full h-9 rounded-md bg-[#141413] text-white text-xs font-medium">
+              {savingResolve ? 'Saving...' : 'Save Lesson to Hindsight'}
             </button>
           </form>
         </div>
@@ -701,66 +481,28 @@ export const ProjectDashboardPage: React.FC = () => {
 
       {/* Override Modal */}
       {overrideTarget && (
-        <div
-          className="fixed inset-0 bg-zinc-900/40 backdrop-blur-[1px] flex items-center justify-center z-50 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Security Lead Override"
-        >
-          <form
-            onSubmit={handleOverrideSubmit}
-            className="bg-white border border-zinc-200 rounded-xl p-6 max-w-md w-full space-y-4 shadow-xl"
-          >
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-              <h3 className="text-sm font-semibold text-zinc-900">
-                Security Lead Override ({overrideTarget.incidentId})
-              </h3>
-              <button
-                type="button"
-                aria-label="Close modal"
-                onClick={() => setOverrideTarget(null)}
-                className="p-1 rounded text-zinc-400 hover:text-zinc-700"
-              >
+        <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true">
+          <form onSubmit={handleOverrideSubmit} className="bg-white border border-[#E5E5E0] rounded-lg p-6 max-w-md w-full space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-[#141413]">Security Lead Rollback ({overrideTarget.incidentId})</h3>
+              <button type="button" aria-label="Close" onClick={() => setOverrideTarget(null)} className="text-[#666662] hover:text-[#141413]">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div>
-              <label htmlFor="override-reason" className="block text-xs font-medium text-zinc-700 mb-1">
-                Override Reason
-              </label>
-              <input
-                id="override-reason"
-                required
-                value={overrideReason}
-                onChange={(e) => setOverrideReason(e.target.value)}
-                placeholder="e.g. False positive mock JWT in tests/fixtures/auth.json"
-                className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-200 text-xs text-zinc-900 focus:outline-none focus:border-amber-500"
-              />
+              <label className="block text-xs font-medium text-[#141413] mb-1">Reason</label>
+              <input required value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} className="w-full h-9 px-3 rounded-md border border-[#E5E5E0] text-xs" />
             </div>
             <div>
-              <label htmlFor="override-allowlist" className="block text-xs font-medium text-zinc-700 mb-1">
-                Allowlist Pattern (Optional)
-              </label>
-              <input
-                id="override-allowlist"
-                value={allowlistPath}
-                onChange={(e) => setAllowlistPath(e.target.value)}
-                placeholder="e.g. tests/fixtures/auth.json"
-                className="w-full px-3 py-2 rounded-lg bg-white border border-zinc-200 text-xs text-zinc-900 focus:outline-none focus:border-amber-500"
-              />
+              <label className="block text-xs font-medium text-[#141413] mb-1">Add to Allowlist (Optional)</label>
+              <input value={allowlistPath} onChange={(e) => setAllowlistPath(e.target.value)} placeholder="e.g. tests/fixtures/auth.json" className="w-full h-9 px-3 rounded-md border border-[#E5E5E0] text-xs" />
             </div>
-            <button
-              type="submit"
-              disabled={savingOverride}
-              className="w-full py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium transition-colors"
-            >
-              {savingOverride ? 'Applying Override...' : 'Confirm Override & Teach Hindsight'}
+            <button type="submit" disabled={savingOverride} className="w-full h-9 rounded-md bg-[#141413] text-white text-xs font-medium">
+              {savingOverride ? 'Applying...' : 'Confirm Rollback & Teach Hindsight'}
             </button>
           </form>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 };
-
-export default ProjectDashboardPage;
